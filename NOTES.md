@@ -25,6 +25,22 @@
   (set at join, 7.2), guardian phone is masked on the consent record. **Done-when verified:**
   `npm run seed` fills every collection (counts logged), re-running is clean; lint + build pass.
 
+- Step 6.4: roles and rules. Claims `role` (`kid`/`counsellor`/`safeguarding_lead`/`ngo_admin`),
+  `ngoId`, and `consented` for kids, built by `server/claims.js` (pure; validates role and NGO id,
+  `consented` strictly `true`) and written only server-side (`server/roles.js` `setNgoClaims`,
+  `setConsented` — claim first, then the copy on `kids/{uid}`; `scripts/set-role.js` for staff).
+  The seed now uses `buildClaims`. `firestore.rules` replaces the deny-all: everything walled to
+  the user's NGO; kids get nothing until consented, then only their own data and their age band's
+  meets; counsellors only their assigned kids and their NGO's queue; raise-hands readable only by
+  the meet's host; `consents`/`concerns`/`auditLog` server-write only. **Data-model change (no data
+  lost):** `pinHash`, `failedAttempts`, `lockedUntil` moved from `kids/{uid}` (readable by the kid
+  and their counsellor; a short-PIN hash is easy to brute-force) to server-only
+  `kids/{uid}/private/pin`. Seed audit entries now carry `ngoId`. **Done-when verified:**
+  `npm run test:rules` 65/65 pass, including "kid A can't read kid B" and an "unconsented kid sees
+  nothing" suite; mutation-checked (dropping the own-uid check or the consent check makes those
+  tests fail). `npm run test:unit` 5/5, seed + `setConsented` + `set-role` checked on the emulators,
+  lint clean, build passes.
+
 - Step 6.2: topic groups. The plan's step 6.2 is about removing the prototype's `Groups.jsx` /
   `GroupFeed.jsx` (community "topic groups"), which the report does not include. Because we built
   from scratch (6.1), **those screens were never created** — so the "default is to remove them"
@@ -39,6 +55,12 @@
   prototype turns up later, reconcile the UI with it.
 - Ports chosen to avoid clashing with the Institutions app: Vite 5174, server 4100.
 - Emulator project id for local dev: `demo-trucare-ngo`.
+- Step 6.4 access choices (please review with the safeguarding lead): concerns are not readable
+  by any client, not even the safeguarding lead — they go through the server so every view is
+  written to `auditLog` (Phase 9). Safeguarding leads see kid profiles only when assigned, like
+  counsellors. Kids can't read counsellor profiles (they hold staff emails); names shown to kids
+  should be copied onto chats/meets by the server. Meets, chats and talk-request claiming are
+  server-written for now; Phase 8 may open meet scheduling to hosts.
 
 ## Waiting on the team
 - **A separate Firebase project for the NGO app** (never the Institutions project `trucare-76365`).

@@ -4,7 +4,8 @@
 // Collections (Firestore):
 //   ngos/{ngoId}                         NGO org + its centres (array)
 //   inviteCodes/{codeKey}                join codes (kid) and counsellor invites
-//   kids/{uid}                           kid profile (username, age band, consent, PIN hash)
+//   kids/{uid}                           kid profile (username, age band, consent, assignment)
+//   kids/{uid}/private/pin               PIN hash + lockout — SERVER-ONLY (step 6.4)
 //   consents/{consentId}                 guardian consent records — SERVER-WRITE ONLY
 //   counsellors/{uid}                    counsellor / safeguarding-lead profile
 //   talkRequests/{id}                    "I want to talk" queue
@@ -33,9 +34,10 @@ export const SUBCOLLECTIONS = Object.freeze({
   messages: 'messages',     // chats/{id}/messages
   raiseHands: 'raiseHands',  // meets/{id}/raiseHands
   attendance: 'attendance',  // meets/{id}/attendance
+  private: 'private',        // kids/{uid}/private/pin — server-only
 });
 
-// Auth custom-claim roles (set server-side only; wired in step 6.4).
+// Auth custom-claim roles (set server-side only, server/claims.js + server/roles.js, step 6.4).
 export const ROLES = Object.freeze(['kid', 'counsellor', 'safeguarding_lead', 'ngo_admin']);
 export const COUNSELLOR_ROLES = Object.freeze(['counsellor', 'safeguarding_lead']);
 

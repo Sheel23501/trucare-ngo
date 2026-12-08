@@ -9,6 +9,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { readFileSync } from 'node:fs';
 import { COLLECTIONS, SUBCOLLECTIONS, AGE_BANDS, ageBandFor } from '../src/config/model.js';
+import { buildClaims } from '../server/claims.js';
 
 const hadEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
@@ -68,7 +69,7 @@ const run = async () => {
     { uid: 'cnsl-maya', name: 'Maya Nair', email: 'maya@asha.test', role: 'safeguarding_lead', approved: true, onDuty: false, centreIds: ['centre-north'] },
   ];
   for (const c of counsellors) {
-    await upsertUser(c.uid, { email: c.email, emailVerified: true, displayName: c.name }, { role: c.role, ngoId });
+    await upsertUser(c.uid, { email: c.email, emailVerified: true, displayName: c.name }, buildClaims({ role: c.role, ngoId }));
     await db.collection(COLLECTIONS.counsellors).doc(c.uid).set({
       name: c.name, email: c.email, ngoId, role: c.role, approved: c.approved, onDuty: c.onDuty,
       centreIds: c.centreIds, createdAt: now,
@@ -84,15 +85,18 @@ const run = async () => {
   ];
   const thisYear = new Date(now.toDate()).getFullYear();
   for (const k of kids) {
-    await upsertUser(k.uid, { displayName: k.username }, { role: 'kid', ngoId, consented: k.consented });
+    await upsertUser(k.uid, { displayName: k.username }, buildClaims({ role: 'kid', ngoId, consented: k.consented }));
     await db.collection(COLLECTIONS.kids).doc(k.uid).set({
       username: k.username, ngoId, centreId: k.centreId,
       ageBand: ageBandFor(k.age), birthYear: thisYear - k.age,
       consented: k.consented, assignedCounsellorId: k.assignedCounsellorId,
-      pinHash: null, // set when the kid chooses a PIN at join (step 7.2)
       status: k.consented ? 'active' : 'locked',
-      lockedUntil: null, failedAttempts: 0,
       joinedAt: now,
+    });
+    // PIN hash and lockout live in a server-only doc (step 6.4): the kid and their counsellor can
+    // read kids/{uid}, and a hash of a short PIN is easy to brute-force. Set at join (step 7.2).
+    await db.collection(COLLECTIONS.kids).doc(k.uid).collection(SUBCOLLECTIONS.private).doc('pin').set({
+      pinHash: null, failedAttempts: 0, lockedUntil: null,
     });
   }
 
@@ -155,7 +159,7 @@ const run = async () => {
     createdAt: now,
   });
   await db.collection(COLLECTIONS.auditLog).doc('audit-0001').set({
-    actorId: 'cnsl-maya', actorRole: 'safeguarding_lead', action: 'view_concern',
+    ngoId, actorId: 'cnsl-maya', actorRole: 'safeguarding_lead', action: 'view_concern',
     targetType: 'concern', targetId: 'concern-0001', kidId: 'kid-0003', at: now,
   });
 

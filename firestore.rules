@@ -1,13 +1,169 @@
 rules_version = '2';
-// TruCare NGO — step 6.3 places a locked-down default: clients can read/write nothing.
-// All seed/writes go through the Admin SDK (which bypasses rules). Proper role-based rules
-// (kids see only their own data and age-band meets, nothing until consented; counsellors see
-// only assigned kids; consents/concerns/auditLog server-write only) are added in step 6.4,
-// together with rule tests.
+// TruCare NGO Firestore rules (step 6.4).
+//
+// Claims (server-set only, server/claims.js): role = kid | counsellor | safeguarding_lead | ngo_admin,
+// ngoId, and for kids consented. Rules trust only claims, never role fields in documents.
+//
+//   - A kid sees nothing at all until consented == true, then only their own data and the meets of
+//     their own age band (read from kids/{uid}, written by the server).
+//   - Counsellors (counsellor, safeguarding_lead) see only kids assigned to them and their NGO's
+//     talk-request queue. Every read is also walled to the user's own NGO.
+//   - Raise-hands are readable only by the meet's host.
+//   - consents, concerns, auditLog and kids/{uid}/private/* are written only by the server.
+//     Concerns are read through the server too, so every view can be audit-logged (Phase 9).
+//
+// Rules are not filters: list queries must constrain to what the user may read
+// (e.g. talkRequests where ngoId == own NGO; meets where ngoId == own NGO and ageBand == own band).
+// Anything not matched below is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
+
+    // ---- helpers ----
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function claims() { return request.auth.token; }
+    function hasNgo() { return signedIn() && claims().ngoId is string; }
+    function myNgo() { return claims().ngoId; }
+    function inMyNgo(data) { return hasNgo() && data.ngoId == myNgo(); }
+
+    function isKid() { return hasNgo() && claims().role == 'kid'; }
+    function isConsentedKid() { return isKid() && claims().consented == true; }
+    function isCounsellor() { return hasNgo() && claims().role in ['counsellor', 'safeguarding_lead']; }
+    function isLead() { return hasNgo() && claims().role == 'safeguarding_lead'; }
+    function isNgoAdmin() { return hasNgo() && claims().role == 'ngo_admin'; }
+
+    function kidDoc() { return get(/databases/$(database)/documents/kids/$(uid())).data; }
+    function myAgeBand() { return kidDoc().ageBand; }
+
+    // ---- NGO (name, centres, helpline) ----
+    match /ngos/{ngoId} {
+      allow read: if hasNgo() && myNgo() == ngoId && (!isKid() || isConsentedKid());
+      allow write: if false;
+    }
+
+    // ---- invite codes: validated by the server at join; NGO admins can see their own ----
+    match /inviteCodes/{codeKey} {
+      allow read: if isNgoAdmin() && inMyNgo(resource.data);
+      allow write: if false;
+    }
+
+    // ---- kids ----
+    match /kids/{kidId} {
+      allow read: if (isConsentedKid() && uid() == kidId && inMyNgo(resource.data))
+                  || (isCounsellor() && inMyNgo(resource.data) && resource.data.assignedCounsellorId == uid());
+      allow write: if false;
+
+      // PIN hash + lockout: server only, never readable by anyone
+      match /private/{doc} {
+        allow read, write: if false;
+      }
+    }
+
+    // ---- guardian consents: server-write only ----
+    match /consents/{consentId} {
+      allow read: if isNgoAdmin() && inMyNgo(resource.data);
+      allow write: if false;
+    }
+
+    // ---- counsellor profiles: self and NGO staff; kids don't read staff profiles ----
+    match /counsellors/{counsellorId} {
+      allow read: if (signedIn() && uid() == counsellorId)
+                  || ((isCounsellor() || isNgoAdmin()) && inMyNgo(resource.data));
+      // a counsellor may toggle only their own on-duty flag
+      allow update: if isCounsellor() && uid() == counsellorId && inMyNgo(resource.data)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['onDuty'])
+                    && request.resource.data.onDuty is bool;
+      allow create, delete: if false;
+    }
+
+    // ---- "I want to talk" queue ----
+    match /talkRequests/{requestId} {
+      allow read: if (isConsentedKid() && resource.data.kidId == uid() && inMyNgo(resource.data))
+                  || ((isCounsellor() || isNgoAdmin()) && inMyNgo(resource.data));
+      // a consented kid opens a request for themselves; claiming/closing is done by the server
+      allow create: if isConsentedKid()
+                    && request.resource.data.keys().hasOnly(['kidId', 'ngoId', 'centreId', 'status', 'assignedCounsellorId', 'claimedBy', 'createdAt', 'claimedAt', 'chatId'])
+                    && request.resource.data.kidId == uid()
+                    && request.resource.data.ngoId == myNgo()
+                    && request.resource.data.centreId == kidDoc().centreId
+                    && request.resource.data.status == 'open'
+                    && request.resource.data.assignedCounsellorId == null
+                    && request.resource.data.claimedBy == null
+                    && request.resource.data.claimedAt == null
+                    && request.resource.data.chatId == null
+                    && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---- 1:1 chats (created by the server when a counsellor takes a request) ----
+    function chatData(chatId) { return get(/databases/$(database)/documents/chats/$(chatId)).data; }
+    function inChat(data) {
+      return inMyNgo(data)
+        && ((isConsentedKid() && data.kidId == uid())
+            || (isCounsellor() && data.counsellorId == uid()));
+    }
+
+    match /chats/{chatId} {
+      allow read: if inChat(resource.data);
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if inChat(chatData(chatId));
+        allow create: if inChat(chatData(chatId))
+                      && request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'text', 'createdAt'])
+                      && request.resource.data.senderId == uid()
+                      && request.resource.data.senderRole == claims().role
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() > 0
+                      && request.resource.data.text.size() <= 2000
+                      && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- group meets (scheduling opens up in Phase 8; for now the server writes them) ----
+    function meetData(meetId) { return get(/databases/$(database)/documents/meets/$(meetId)).data; }
+    function kidCanSeeMeet(data) {
+      return isConsentedKid() && inMyNgo(data) && data.ageBand == myAgeBand();
+    }
+
+    match /meets/{meetId} {
+      allow read: if kidCanSeeMeet(resource.data)
+                  || ((isCounsellor() || isNgoAdmin()) && inMyNgo(resource.data));
+      allow write: if false;
+
+      // private raise-hand: a kid in the meet's band can raise one; only the host can read it
+      match /raiseHands/{handId} {
+        allow read: if isCounsellor() && meetData(meetId).hostId == uid() && inMyNgo(meetData(meetId));
+        allow create: if kidCanSeeMeet(meetData(meetId))
+                      && request.resource.data.keys().hasOnly(['kidId', 'at', 'seenByHost'])
+                      && request.resource.data.kidId == uid()
+                      && request.resource.data.at == request.time
+                      && request.resource.data.seenByHost == false;
+        // the host may only mark it seen
+        allow update: if isCounsellor() && meetData(meetId).hostId == uid() && inMyNgo(meetData(meetId))
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenByHost'])
+                      && request.resource.data.seenByHost == true;
+        allow delete: if false;
+      }
+
+      // attendance: written by the server; the host sees all, a kid sees only their own
+      match /attendance/{attendeeId} {
+        allow read: if (isCounsellor() && meetData(meetId).hostId == uid() && inMyNgo(meetData(meetId)))
+                    || (kidCanSeeMeet(meetData(meetId)) && attendeeId == uid());
+        allow write: if false;
+      }
+    }
+
+    // ---- safeguarding concerns: server only (read through the server so views are audited) ----
+    match /concerns/{concernId} {
       allow read, write: if false;
+    }
+
+    // ---- audit log: server-write only; NGO admins and safeguarding leads read their NGO's ----
+    match /auditLog/{entryId} {
+      allow read: if (isNgoAdmin() || isLead()) && inMyNgo(resource.data);
+      allow write: if false;
     }
   }
 }

@@ -35,19 +35,22 @@ npm run server     # node server.js on :4100
 npm run build      # production build to dist/
 npm run lint       # eslint
 npm run emulators  # Firebase emulators (project demo-trucare-ngo)
+npm run seed       # fill the running emulators with sample data
+npm run test:rules # Firestore rules tests on the emulator (tests/rules.test.js, node:test)
+npm run test:unit  # pure unit tests (tests/*.unit.test.js), no emulator
+npm run set-role -- <email|uid> <counsellor|safeguarding_lead|ngo_admin> --ngo <ngoId>  # staff claims (needs Admin)
 ```
 Env vars go in `.env` / `.env.local` (git-ignored). Template: `.env.example`.
 
 ## Data model (step 6.3)
 Defined once in `src/config/model.js` (`COLLECTIONS`, `SUBCOLLECTIONS`, `ROLES`, `AGE_BANDS`,
 `ageBandFor`, etc.), shared by the frontend and the seed. Collections: `ngos` (+ `centres` array),
-`inviteCodes`, `kids`, `consents` (server-write), `counsellors`, `talkRequests`,
+`inviteCodes`, `kids` (+ server-only `private/pin`), `consents` (server-write), `counsellors`, `talkRequests`,
 `chats/{id}/messages`, `meets/{id}` (+ `raiseHands`, `attendance` subcollections), `concerns`
-(server-write), `auditLog` (server-write). Roles (claims, set server-side only, wired in 6.4):
+(server-write), `auditLog` (server-write). Roles (claims, set server-side only, see below):
 `kid`, `counsellor`, `safeguarding_lead`, `ngo_admin`, plus `ngoId` and `consented`. Age bands:
 `12-14`, `15-16`, `17-18`. Emulator config: `firebase.json` (auth :9099, firestore :8080),
-`.firebaserc` (project `demo-trucare-ngo`), `firestore.rules` (locked deny-all for now — real
-role rules + tests in 6.4), `firestore.indexes.json`.
+`.firebaserc` (project `demo-trucare-ngo`), `firestore.rules` (step 6.4), `firestore.indexes.json`.
 
 Seed the emulator with sample data: `npm run emulators` in one shell, then `npm run seed` in
 another (`scripts/seed.js` — one NGO + two centres, two counsellors incl. a safeguarding lead,
@@ -55,7 +58,32 @@ three test kids across the age bands, plus invite codes, consents, a talk reques
 meet with a raise-hand, a concern and an audit entry). The seed only ever targets the emulator and
 is idempotent.
 
-## Current state (step 6.3)
-App shell (landing page pinging `GET /api/health`) + Express/Socket.IO server + the full data
-model and an emulator seed. No auth/roles/rules enforcement or real screens yet — roles and rules
-come in 6.4, screens wired to Firestore in 6.5. See `NOTES.md`.
+## Roles and rules (step 6.4)
+Role = Auth custom claims, set only server-side: `server/claims.js` (`buildClaims`, pure, also
+used by the seed) and `server/roles.js` (`setNgoClaims`, `setConsented`), plus
+`scripts/set-role.js` for staff. Claims: `role` (`kid` | `counsellor` | `safeguarding_lead` |
+`ngo_admin`), `ngoId` (every role), and for kids `consented` (strictly `true` once a guardian has
+consented). A staff role claim is only given once approved. Kids' age band and assignment are read
+from `kids/{uid}` (server-written), not claims. After changing claims the user must refresh their
+ID token.
+
+`firestore.rules` (tests in `tests/rules.test.js`, `npm run test:rules`):
+- Every read is walled to the user's own `ngoId`. No claims → nothing.
+- Kids: nothing at all until `consented == true`; then their own `kids/{uid}`, own NGO doc, own
+  talk requests (and may open one for themselves), chats they're in (send as themselves), meets of
+  their own age band, raise a hand in those meets, their own attendance.
+- Counsellors / safeguarding leads: only kids assigned to them, their NGO's talk-request queue
+  (read; claiming is server-side), chats they're in, their NGO's meets; the host alone reads
+  (and may mark seen) a meet's raise-hands. A counsellor may toggle only their own `onDuty`.
+- `ngo_admin`: their NGO's staff, queue, meets, consents, invite codes, audit log; no chats or kids.
+- Server-only: `consents`, `concerns` (not even client-readable — read via the server so views
+  are audit-logged, Phase 9), `auditLog` (NGO admins + safeguarding leads read their NGO's),
+  `kids/{uid}/private/pin` (PIN hash + lockout), chats, meets, invite codes, kid profiles.
+- Rules are not filters: list queries must constrain to what the user may read (talk requests by
+  `ngoId`; meets by `ngoId` **and** `ageBand`; a counsellor's kids by `ngoId` and
+  `assignedCounsellorId`). When adding a collection or query, add its rule and a test.
+
+## Current state (step 6.4)
+App shell (landing page pinging `GET /api/health`) + Express/Socket.IO server + data model, emulator
+seed, server-set claims and role-based Firestore rules with tests. No sign-in or real screens yet —
+screens wired to Firestore in 6.5, joining/consent flows in Phase 7. See `NOTES.md`.
