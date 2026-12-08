@@ -11,6 +11,7 @@ import {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, serverTimestamp,
 } from 'firebase/firestore';
 import { buildClaims } from '../server/claims.js';
+import { refs, queries } from '../src/services/queries.js';
 
 const PROJECT_ID = 'demo-trucare-ngo';
 const NGO = 'ngo-asha';
@@ -371,5 +372,82 @@ describe('no claims, no access', () => {
   test('unknown collections are denied', async () => {
     await assertFails(getDoc(doc(ravi(), 'anything', 'x')));
     await assertFails(setDoc(doc(kidA(), 'anything', 'x'), { a: 1 }));
+  });
+});
+
+// Step 6.5: the exact reads the screens make (src/services/queries.js), as each role.
+describe('screen queries', () => {
+  test('kid home: profile, NGO, own-band meets, own requests, own chats, chat messages', async () => {
+    const db = kidB();
+    await assertSucceeds(getDoc(refs.kid(db, KID_B)));
+    await assertSucceeds(getDoc(refs.ngo(db, NGO)));
+    await assertSucceeds(getDocs(queries.kidMeets(db, NGO, '15-16')));
+    await assertSucceeds(getDocs(queries.kidTalkRequests(db, NGO, KID_B)));
+    await assertSucceeds(getDocs(queries.kidChats(db, NGO, KID_B)));
+    await assertSucceeds(getDocs(queries.chatMessages(kidA(), CHAT_A)));
+  });
+  test("kid home queries can't be pointed at someone else", async () => {
+    const db = kidB();
+    await assertFails(getDocs(queries.kidMeets(db, NGO, '12-14')));
+    await assertFails(getDocs(queries.kidTalkRequests(db, NGO, KID_A)));
+    await assertFails(getDocs(queries.kidChats(db, NGO, KID_A)));
+    await assertFails(getDocs(queries.chatMessages(db, CHAT_A)));
+    await assertFails(getDocs(queries.kidChats(kidX(), NGO, KID_X)));
+  });
+  test('unconsented kid: every kid-home query fails', async () => {
+    const db = kidNew();
+    await assertFails(getDoc(refs.kid(db, KID_NEW)));
+    await assertFails(getDoc(refs.ngo(db, NGO)));
+    await assertFails(getDocs(queries.kidMeets(db, NGO, '17-18')));
+    await assertFails(getDocs(queries.kidTalkRequests(db, NGO, KID_NEW)));
+    await assertFails(getDocs(queries.kidChats(db, NGO, KID_NEW)));
+  });
+  test('counsellor home: profile, queue, my kids, my chats, NGO meets, raise-hands of meets I host', async () => {
+    const db = ravi();
+    await assertSucceeds(getDoc(refs.counsellor(db, RAVI)));
+    await assertSucceeds(getDocs(queries.talkQueue(db, NGO)));
+    await assertSucceeds(getDocs(queries.counsellorKids(db, NGO, RAVI)));
+    await assertSucceeds(getDocs(queries.counsellorChats(db, NGO, RAVI)));
+    await assertSucceeds(getDocs(queries.ngoMeets(db, NGO)));
+    await assertSucceeds(getDocs(queries.raiseHands(db, MEET_15)));
+    await assertSucceeds(getDocs(queries.chatMessages(db, CHAT_A)));
+  });
+  test("counsellor home queries can't reach another counsellor's or NGO's data", async () => {
+    await assertFails(getDocs(queries.counsellorKids(maya(), NGO, RAVI)));
+    await assertFails(getDocs(queries.counsellorChats(maya(), NGO, RAVI)));
+    await assertFails(getDocs(queries.raiseHands(maya(), MEET_15)));
+    await assertFails(getDocs(queries.talkQueue(cnslX(), NGO)));
+    await assertFails(getDocs(queries.ngoMeets(cnslX(), NGO)));
+  });
+  test('safeguarding lead home works with the same queries', async () => {
+    const db = maya();
+    await assertSucceeds(getDocs(queries.talkQueue(db, NGO)));
+    await assertSucceeds(getDocs(queries.counsellorKids(db, NGO, MAYA)));
+    await assertSucceeds(getDocs(queries.counsellorChats(db, NGO, MAYA)));
+    await assertSucceeds(getDocs(queries.ngoMeets(db, NGO)));
+    await assertSucceeds(getDocs(queries.raiseHands(db, MEET_12)));
+  });
+  test('NGO admin home: NGO, staff, invite codes, meets, consents, audit log', async () => {
+    const db = ngoAdmin();
+    await assertSucceeds(getDoc(refs.ngo(db, NGO)));
+    await assertSucceeds(getDocs(queries.ngoCounsellors(db, NGO)));
+    await assertSucceeds(getDocs(queries.ngoInviteCodes(db, NGO)));
+    await assertSucceeds(getDocs(queries.ngoMeets(db, NGO)));
+    await assertSucceeds(getDocs(queries.ngoConsents(db, NGO)));
+    await assertSucceeds(getDocs(queries.ngoAuditLog(db, NGO)));
+  });
+  test("NGO admin can't use these queries on another NGO, or reach kids and chats", async () => {
+    const db = adminX();
+    for (const q of [queries.ngoCounsellors, queries.ngoInviteCodes, queries.ngoMeets, queries.ngoConsents, queries.ngoAuditLog]) {
+      await assertFails(getDocs(q(db, NGO)));
+    }
+    await assertFails(getDocs(queries.counsellorKids(ngoAdmin(), NGO, RAVI)));
+    await assertFails(getDocs(queries.chatMessages(ngoAdmin(), CHAT_A)));
+  });
+  test("counsellors and kids can't run the admin-only queries", async () => {
+    await assertFails(getDocs(queries.ngoInviteCodes(ravi(), NGO)));
+    await assertFails(getDocs(queries.ngoConsents(ravi(), NGO)));
+    await assertFails(getDocs(queries.ngoAuditLog(ravi(), NGO)));
+    await assertFails(getDocs(queries.ngoCounsellors(kidA(), NGO)));
   });
 });

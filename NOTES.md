@@ -41,6 +41,23 @@
   tests fail). `npm run test:unit` 5/5, seed + `setConsented` + `set-role` checked on the emulators,
   lint clean, build passes.
 
+- Step 6.5: replace mock data. The prototype's `src/ngo/data/mock.js` never existed (built from
+  scratch, 6.1), so nothing imports mock data; instead this step built the base screens on
+  Firestore that Phases 7–9 extend. All reads in `src/services/queries.js` / `ngoData.js`; auth
+  context with claims; role-guarded routes `/kid`, `/counsellor`, `/admin`. Kid home (locked
+  screen with helplines and no reads until consented; chats with messages, talk requests,
+  own-age-band meets, NGO helpline), counsellor home (NGO queue without names of unassigned kids,
+  my kids, my chats, NGO meets, raise-hand count only for meets I host), NGO admin home (staff,
+  invite codes, meets, consent count, audit log). Seed now copies `counsellorName`/`hostName` onto
+  chats/meets, adds a 12-14 meet and an NGO admin (`admin-asha`). Temporary emulator-only dev
+  sign-in (`server/devSignIn.js` + landing panel). **Done-when verified:** no `mock` import
+  anywhere; `npm run test:rules` 74/74 (new "screen queries" suite runs the screens' exact
+  queries as each role); browser test 43/43 on the emulators (each role sees the right data, a
+  13-year-old and a 15-year-old each see only their band's meet, the unconsented kid sees the
+  locked screen and makes no denied reads, wrong-role routes redirect, no permission errors);
+  dev routes 404 in production / without the emulator / with a service account; lint clean,
+  build passes.
+
 - Step 6.2: topic groups. The plan's step 6.2 is about removing the prototype's `Groups.jsx` /
   `GroupFeed.jsx` (community "topic groups"), which the report does not include. Because we built
   from scratch (6.1), **those screens were never created** — so the "default is to remove them"
@@ -61,6 +78,10 @@
   counsellors. Kids can't read counsellor profiles (they hold staff emails); names shown to kids
   should be copied onto chats/meets by the server. Meets, chats and talk-request claiming are
   server-written for now; Phase 8 may open meet scheduling to hosts.
+- Dev sign-in (6.5) is a stop-gap to view screens on the emulator before Phase 7. It can only mint
+  tokens when the Auth emulator is configured, outside production and without a service account.
+  Remove `server/devSignIn.js` and `src/components/DevSignIn.jsx` once 7.2/7.5 sign-in works.
+- Helplines (`src/config/helplines.js`: Childline 1098, Emergency 112) need the NGO to confirm.
 
 ## Waiting on the team
 - **A separate Firebase project for the NGO app** (never the Institutions project `trucare-76365`).

@@ -76,6 +76,9 @@ const run = async () => {
     });
   }
 
+  // ---- NGO admin (Auth user + claims only; the admin panel is step 9.5) ----
+  await upsertUser('admin-asha', { email: 'admin@asha.test', emailVerified: true, displayName: 'Asha Admin' }, buildClaims({ role: 'ngo_admin', ngoId }));
+
   // ---- Kids (test accounts) ----
   // Store only age band + birth year (not full DOB) for privacy. PIN hash is set at join (7.2).
   const kids = [
@@ -133,6 +136,7 @@ const run = async () => {
   const chatId = 'cnsl-ravi_kid-0001';
   await db.collection(COLLECTIONS.chats).doc(chatId).set({
     participants: ['cnsl-ravi', 'kid-0001'], kidId: 'kid-0001', counsellorId: 'cnsl-ravi',
+    counsellorName: 'Ravi', // display name copied by the server: kids can't read staff profiles
     ngoId, lastMessage: 'That sounds really hard. I’m here.', lastAt: now, createdAt: now,
   });
   const msgs = db.collection(COLLECTIONS.chats).doc(chatId).collection(SUBCOLLECTIONS.messages);
@@ -142,8 +146,14 @@ const run = async () => {
   // ---- Meet (scheduled) + a private raise-hand + attendance example ----
   const meetId = 'meet-0001';
   await db.collection(COLLECTIONS.meets).doc(meetId).set({
-    topic: 'Managing exam stress', ageBand: '15-16', hostId: 'cnsl-ravi', ngoId,
+    topic: 'Managing exam stress', ageBand: '15-16', hostId: 'cnsl-ravi', hostName: 'Ravi', ngoId,
     startAt: inDays(1), durationMin: 45, maxSize: 8, modes: ['text', 'audio'],
+    status: 'scheduled', createdAt: now,
+  });
+  // a second meet for the youngest band, so each kid sees only their own band's meet
+  await db.collection(COLLECTIONS.meets).doc('meet-0002').set({
+    topic: 'Making and keeping friends', ageBand: '12-14', hostId: 'cnsl-maya', hostName: 'Maya', ngoId,
+    startAt: inDays(3), durationMin: 40, maxSize: 8, modes: ['text'],
     status: 'scheduled', createdAt: now,
   });
   await db.collection(COLLECTIONS.meets).doc(meetId).collection(SUBCOLLECTIONS.raiseHands).doc('rh1').set({

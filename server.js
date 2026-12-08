@@ -1,6 +1,6 @@
 // TruCare NGO server (Phase 6, step 6.1): Express 5 + Socket.IO + firebase-admin.
 // Runs on :4100 (the Institutions server uses :4000). NO AI and NO emotion detection here.
-// Auth middleware, roles and real routes are added in later steps (6.4+).
+// Claims are set server-side (server/roles.js, 6.4); real API routes come with Phases 7–9.
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { Server as SocketIOServer } from 'socket.io';
 import { describeAdmin, adminApisAvailable } from './server/firebaseAdmin.js';
+import { registerDevSignIn } from './server/devSignIn.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 4100;
@@ -28,6 +29,9 @@ app.use('/api', rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, l
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', service: 'trucare-ngo', adminApis: adminApisAvailable() });
 });
+
+// DEV ONLY: emulator sign-in until real sign-in lands in Phase 7 (never registered in production).
+const devSignIn = registerDevSignIn(app);
 
 // Serve the built frontend in production.
 const dist = path.join(__dirname, 'dist');
@@ -50,6 +54,7 @@ httpServer.listen(PORT, () => {
   console.log(`TruCare NGO server on http://localhost:${PORT}`);
   console.log(`  ${describeAdmin()}`);
   console.log('  GET /api/health');
+  if (devSignIn) console.log('  DEV: /api/dev/accounts, /api/dev/sign-in (Auth emulator only)');
 });
 
 export { app, io };

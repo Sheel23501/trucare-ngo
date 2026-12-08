@@ -83,7 +83,30 @@ ID token.
   `ngoId`; meets by `ngoId` **and** `ageBand`; a counsellor's kids by `ngoId` and
   `assignedCounsellorId`). When adding a collection or query, add its rule and a test.
 
-## Current state (step 6.4)
-App shell (landing page pinging `GET /api/health`) + Express/Socket.IO server + data model, emulator
-seed, server-set claims and role-based Firestore rules with tests. No sign-in or real screens yet —
-screens wired to Firestore in 6.5, joining/consent flows in Phase 7. See `NOTES.md`.
+## Screens and data (step 6.5)
+- Every Firestore read lives in `src/services/queries.js` (built from a `db`, so
+  `tests/rules.test.js` runs the exact same queries) with thin fetchers in `src/services/ngoData.js`.
+  Add a screen read there, not inline, and add it to the "screen queries" rule tests.
+- `src/context/AuthContext.jsx` gives `user`, `role`, `ngoId`, `consented` from the ID token;
+  `RequireRole` (`src/components/ui.jsx`) guards routes. Routes: `/kid` (kid), `/counsellor`
+  (counsellor + safeguarding_lead), `/admin` (ngo_admin). `homeFor(role)` in `src/services/format.js`.
+- Screens: `KidHome` (locked "waiting for guardian" screen with helplines and **no reads** until
+  consented; then chats, talk requests, own-band meets, NGO helpline), `CounsellorHome` (queue,
+  my kids, my chats, NGO meets, raise-hands only for meets I host), `AdminHome` (staff, invite
+  codes, meets, consent count, audit log; no kids or chats). Read-only: writes come in Phases 7–9.
+  Shared bits: `Shell`/`Panel`/`Row`/`useLoad` in `src/components/ui.jsx`, `ChatPreview.jsx`,
+  helplines in `src/config/helplines.js`.
+- Display names kids need (counsellor, meet host) are copied onto `chats.counsellorName` and
+  `meets.hostName` by the server, because kids can't read staff profiles.
+- **Dev sign-in (emulator only):** until real sign-in (kid PIN 7.2, counsellor email 7.5), the
+  landing page lists seeded accounts when `VITE_USE_FIREBASE_EMULATORS=true`. It uses
+  `server/devSignIn.js` (`GET /api/dev/accounts`, `POST /api/dev/sign-in` → custom token), which is
+  registered only with `FIREBASE_AUTH_EMULATOR_HOST` set, `NODE_ENV` not production and no service
+  account. Remove it once Phase 7 sign-in exists. Local run: `npm run emulators`, `npm run seed`,
+  `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run server`,
+  `VITE_USE_FIREBASE_EMULATORS=true npm run dev`.
+
+## Current state (step 6.5, Phase 6 done)
+Data model, seed, server-set claims, role-based rules with tests, and read-only kid / counsellor /
+admin screens on Firestore. Next: Phase 7 (invite codes, kid PIN sign-in, guardian OTP consent,
+locked mode, counsellor accounts). See `NOTES.md`.

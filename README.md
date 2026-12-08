@@ -20,5 +20,7 @@ npm run test:rules  # Firestore rules tests (emulator)
 npm run test:unit   # unit tests
 ```
 
-Copy `.env.example` to `.env` and fill it in, or develop against the Firebase emulators
-(`npm run emulators`, then `VITE_USE_FIREBASE_EMULATORS=true`). See `CLAUDE.md` and `NOTES.md`.
+Copy `.env.example` to `.env` and fill it in, or develop against the Firebase emulators:
+`npm run emulators`, `npm run seed`, start the server with `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run server`, then `VITE_USE_FIREBASE_EMULATORS=true npm run dev`
+and pick a seeded account on the landing page (dev only). See `CLAUDE.md` and `NOTES.md`.

@@ -1,9 +1,16 @@
+import { Link } from 'react-router-dom';
 import { FiShield, FiHeart, FiUsers } from 'react-icons/fi';
+import { useAuth } from '../context/AuthContext.jsx';
+import { homeFor } from '../services/format';
+import DevSignIn from '../components/DevSignIn.jsx';
 
-// Placeholder landing page for the NGO app shell (step 6.1). Real screens come in later steps.
+const showDevSignIn = import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
+
+// Landing page (6.1). Signed-in users get a link to their home (6.5); real sign-in is Phase 7.
 // eslint-disable-next-line react/prop-types
 const Landing = ({ apiStatus = 'checking' }) => {
   const statusLabel = { checking: 'checking…', ok: 'connected', down: 'not reachable' }[apiStatus] || apiStatus;
+  const { user, role, signOut } = useAuth();
   const statusColor = apiStatus === 'ok' ? 'text-primary-700' : apiStatus === 'down' ? 'text-red-600' : 'text-gray-400';
 
   return (
@@ -29,6 +36,14 @@ const Landing = ({ apiStatus = 'checking' }) => {
           </div>
         ))}
       </div>
+
+      {user && (
+        <div className="mt-8 flex items-center gap-3">
+          <Link to={homeFor(role)} className="rounded-xl bg-primary-700 text-white px-4 py-2 font-semibold hover:bg-primary-800" data-testid="go-home">Go to my space</Link>
+          <button onClick={signOut} className="text-sm text-gray-500 hover:text-primary-800">Sign out</button>
+        </div>
+      )}
+      {!user && showDevSignIn && <DevSignIn />}
 
       <p className="mt-10 text-xs text-gray-400">
         Backend: <span className={statusColor} data-testid="api-status">{statusLabel}</span>
