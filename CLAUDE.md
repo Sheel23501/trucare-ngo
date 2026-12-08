@@ -38,13 +38,24 @@ npm run emulators  # Firebase emulators (project demo-trucare-ngo)
 ```
 Env vars go in `.env` / `.env.local` (git-ignored). Template: `.env.example`.
 
-## Planned data model (Phase 6.3 onwards, not yet built)
-`ngos`, `inviteCodes`, `kids`, `consents`, `counsellors`, `talkRequests`,
-`chats/{id}/messages`, `meets/{id}` (+ `raiseHands`), `concerns`, `auditLog`.
-Roles (claims): `kid`, `counsellor`, `safeguarding_lead`, `ngo_admin`, plus `ngoId` and
-`consented`. Built in steps 6.3–6.4.
+## Data model (step 6.3)
+Defined once in `src/config/model.js` (`COLLECTIONS`, `SUBCOLLECTIONS`, `ROLES`, `AGE_BANDS`,
+`ageBandFor`, etc.), shared by the frontend and the seed. Collections: `ngos` (+ `centres` array),
+`inviteCodes`, `kids`, `consents` (server-write), `counsellors`, `talkRequests`,
+`chats/{id}/messages`, `meets/{id}` (+ `raiseHands`, `attendance` subcollections), `concerns`
+(server-write), `auditLog` (server-write). Roles (claims, set server-side only, wired in 6.4):
+`kid`, `counsellor`, `safeguarding_lead`, `ngo_admin`, plus `ngoId` and `consented`. Age bands:
+`12-14`, `15-16`, `17-18`. Emulator config: `firebase.json` (auth :9099, firestore :8080),
+`.firebaserc` (project `demo-trucare-ngo`), `firestore.rules` (locked deny-all for now — real
+role rules + tests in 6.4), `firestore.indexes.json`.
 
-## Current state (step 6.1)
-App shell only: a landing page (`src/pages/Landing.jsx`) that pings `GET /api/health`, and the
-Express + Socket.IO server. No auth, roles, data model or real screens yet — those come in 6.3+.
-See `NOTES.md`.
+Seed the emulator with sample data: `npm run emulators` in one shell, then `npm run seed` in
+another (`scripts/seed.js` — one NGO + two centres, two counsellors incl. a safeguarding lead,
+three test kids across the age bands, plus invite codes, consents, a talk request, a 1:1 chat, a
+meet with a raise-hand, a concern and an audit entry). The seed only ever targets the emulator and
+is idempotent.
+
+## Current state (step 6.3)
+App shell (landing page pinging `GET /api/health`) + Express/Socket.IO server + the full data
+model and an emulator seed. No auth/roles/rules enforcement or real screens yet — roles and rules
+come in 6.4, screens wired to Firestore in 6.5. See `NOTES.md`.

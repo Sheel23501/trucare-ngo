@@ -9,6 +9,22 @@
   and the server on 4100, so the NGO app runs alongside the Institutions app (5173/4000).
   **Done-when met:** `npm run dev` and `npm run server` both start (verified).
 
+- Step 6.3: data model + seed. Collection names/roles/age bands defined once in
+  `src/config/model.js` and used by the seed. Collections created: `ngos` (with a `centres` array),
+  `inviteCodes`, `kids`, `consents` (server-write), `counsellors`, `talkRequests`,
+  `chats/{id}/messages`, `meets/{id}` (+ `raiseHands`, `attendance` subcollections), `concerns`
+  (server-write), `auditLog` (server-write). Emulator config added: `firebase.json`, `.firebaserc`
+  (`demo-trucare-ngo`), `firestore.indexes.json`, and a **locked deny-all** `firestore.rules`
+  (real role-based rules + tests are step 6.4; the seed uses the Admin SDK which bypasses rules).
+  `scripts/seed.js` (`npm run seed`) fills the emulator with one NGO, two centres, two counsellors
+  (one `safeguarding_lead`), three test kids across the three age bands (two consented, one not),
+  invite codes, consents, a talk request, a 1:1 chat with messages, a scheduled meet + a private
+  raise-hand, a safeguarding concern and an audit entry. The script targets the emulator only
+  (defaults the emulator hosts, refuses if real creds are set without one) and is idempotent.
+  Privacy choices in the seed: kids store `ageBand` + `birthYear` (not full DOB), `pinHash` is null
+  (set at join, 7.2), guardian phone is masked on the consent record. **Done-when verified:**
+  `npm run seed` fills every collection (counts logged), re-running is clean; lint + build pass.
+
 - Step 6.2: topic groups. The plan's step 6.2 is about removing the prototype's `Groups.jsx` /
   `GroupFeed.jsx` (community "topic groups"), which the report does not include. Because we built
   from scratch (6.1), **those screens were never created** — so the "default is to remove them"

@@ -1,0 +1,13 @@
+rules_version = '2';
+// TruCare NGO — step 6.3 places a locked-down default: clients can read/write nothing.
+// All seed/writes go through the Admin SDK (which bypasses rules). Proper role-based rules
+// (kids see only their own data and age-band meets, nothing until consented; counsellors see
+// only assigned kids; consents/concerns/auditLog server-write only) are added in step 6.4,
+// together with rule tests.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
