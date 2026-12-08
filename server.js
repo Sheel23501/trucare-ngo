@@ -1,0 +1,55 @@
+// TruCare NGO server (Phase 6, step 6.1): Express 5 + Socket.IO + firebase-admin.
+// Runs on :4100 (the Institutions server uses :4000). NO AI and NO emotion detection here.
+// Auth middleware, roles and real routes are added in later steps (6.4+).
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { Server as SocketIOServer } from 'socket.io';
+import { describeAdmin, adminApisAvailable } from './server/firebaseAdmin.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT) || 4100;
+
+// CORS: the NGO frontend (5174) plus any extra origins from ALLOWED_ORIGINS.
+const localhost = ['http://localhost:5174', 'http://127.0.0.1:5174'];
+const allowed = new Set([...localhost, ...String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)]);
+
+const app = express();
+app.use(cors({ origin: (origin, cb) => cb(null, !origin || allowed.has(origin)) }));
+app.use(express.json({ limit: '1mb' }));
+
+app.use('/api', rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false }));
+
+// Health check — used by the frontend shell to confirm the server is up.
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', service: 'trucare-ngo', adminApis: adminApisAvailable() });
+});
+
+// Serve the built frontend in production.
+const dist = path.join(__dirname, 'dist');
+app.use(express.static(dist));
+app.get(/^(?!\/api\/).*/, (req, res, next) => {
+  res.sendFile(path.join(dist, 'index.html'), (err) => (err ? next() : undefined));
+});
+
+const httpServer = createServer(app);
+const io = new SocketIOServer(httpServer, {
+  cors: { origin: (origin, cb) => cb(null, !origin || allowed.has(origin)) },
+});
+
+io.on('connection', (socket) => {
+  // Real signalling / presence handlers are added with group meets (Phase 8).
+  socket.on('disconnect', () => {});
+});
+
+httpServer.listen(PORT, () => {
+  console.log(`TruCare NGO server on http://localhost:${PORT}`);
+  console.log(`  ${describeAdmin()}`);
+  console.log('  GET /api/health');
+});
+
+export { app, io };

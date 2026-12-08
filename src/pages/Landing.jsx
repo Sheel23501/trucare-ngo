@@ -1,0 +1,40 @@
+import { FiShield, FiHeart, FiUsers } from 'react-icons/fi';
+
+// Placeholder landing page for the NGO app shell (step 6.1). Real screens come in later steps.
+// eslint-disable-next-line react/prop-types
+const Landing = ({ apiStatus = 'checking' }) => {
+  const statusLabel = { checking: 'checking…', ok: 'connected', down: 'not reachable' }[apiStatus] || apiStatus;
+  const statusColor = apiStatus === 'ok' ? 'text-primary-700' : apiStatus === 'down' ? 'text-red-600' : 'text-gray-400';
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white flex flex-col items-center justify-center px-6 text-center">
+      <div className="w-16 h-16 rounded-2xl bg-primary-700 flex items-center justify-center mb-6 shadow-lg">
+        <FiShield className="w-8 h-8 text-white" />
+      </div>
+      <h1 className="text-3xl sm:text-4xl font-extrabold text-primary-900 tracking-tight">TruCare NGO</h1>
+      <p className="mt-3 max-w-md text-gray-600">
+        A safe space for young people at partner centres to ask for help and talk to a trusted counsellor.
+      </p>
+
+      <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl w-full">
+        {[
+          { icon: <FiHeart className="w-5 h-5" />, title: 'Ask to talk', desc: 'Reach a counsellor when you need one.' },
+          { icon: <FiUsers className="w-5 h-5" />, title: 'Group meets', desc: 'Join age-appropriate sessions.' },
+          { icon: <FiShield className="w-5 h-5" />, title: 'Safe by design', desc: 'Consent and safeguarding first.' },
+        ].map((f) => (
+          <div key={f.title} className="rounded-2xl bg-white border border-primary-100 p-5 shadow-sm text-left">
+            <div className="w-9 h-9 rounded-xl bg-primary-100 text-primary-700 flex items-center justify-center mb-3">{f.icon}</div>
+            <h2 className="font-semibold text-primary-900">{f.title}</h2>
+            <p className="text-sm text-gray-500 mt-1">{f.desc}</p>
+          </div>
+        ))}
+      </div>
+
+      <p className="mt-10 text-xs text-gray-400">
+        Backend: <span className={statusColor} data-testid="api-status">{statusLabel}</span>
+      </p>
+    </div>
+  );
+};
+
+export default Landing;

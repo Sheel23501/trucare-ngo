@@ -1,0 +1,21 @@
+node_modules
+dist
+dist-ssr
+*.local
+
+# Environment and secrets — never commit
+.env
+.env.*
+!.env.example
+serviceAccount*.json
+*-service-account.json
+
+# Logs / OS
+*.log
+.DS_Store
+
+# Firebase emulator data
+.firebase
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
