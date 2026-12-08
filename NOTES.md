@@ -9,6 +9,13 @@
   and the server on 4100, so the NGO app runs alongside the Institutions app (5173/4000).
   **Done-when met:** `npm run dev` and `npm run server` both start (verified).
 
+- Step 6.2: topic groups. The plan's step 6.2 is about removing the prototype's `Groups.jsx` /
+  `GroupFeed.jsx` (community "topic groups"), which the report does not include. Because we built
+  from scratch (6.1), **those screens were never created** — so the "default is to remove them"
+  outcome already holds, and the app matches the report (no topic groups). Phase 8's *group meets*
+  (counsellor-hosted sessions with raise-hands) are a different, planned feature and are unaffected.
+  **If the team wants open topic groups, they must be added to the report first** (then built).
+
 ## Decisions
 - **Scaffolded from scratch** (team decision, 2026-12-08): the NGO prototype the plan named,
   `trucare-ngo-frontend.zip`, was not on the machine (the audit flagged this too). Rather than
