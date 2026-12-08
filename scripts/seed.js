@@ -108,11 +108,15 @@ const run = async () => {
     { codeKey: 'tc-kids-001', code: 'TC-KIDS-001', role: 'kid', centreId: 'centre-north', maxUses: 50, uses: 2 },
     { codeKey: 'tc-kids-002', code: 'TC-KIDS-002', role: 'kid', centreId: 'centre-south', maxUses: 50, uses: 1 },
     { codeKey: 'tc-cnsl-001', code: 'TC-CNSL-001', role: 'counsellor', centreId: null, maxUses: 5, uses: 2 },
+    // unusable codes, so each "clear message" can be seen on the Join screen (step 7.1)
+    { codeKey: 'tc-old-001', code: 'TC-OLD-001', role: 'kid', centreId: 'centre-north', maxUses: 50, uses: 3, expiresAt: inDays(-1) },
+    { codeKey: 'tc-full-001', code: 'TC-FULL-001', role: 'kid', centreId: 'centre-south', maxUses: 2, uses: 2 },
+    { codeKey: 'tc-off-001', code: 'TC-OFF-001', role: 'kid', centreId: 'centre-north', maxUses: 50, uses: 0, active: false },
   ];
   for (const c of codes) {
     await db.collection(COLLECTIONS.inviteCodes).doc(c.codeKey).set({
       code: c.code, codeKey: c.codeKey, ngoId, role: c.role, centreId: c.centreId,
-      maxUses: c.maxUses, uses: c.uses, active: true, expiresAt: inDays(90), createdAt: now,
+      maxUses: c.maxUses, uses: c.uses, active: c.active ?? true, expiresAt: c.expiresAt ?? inDays(90), createdAt: now,
     });
   }
 

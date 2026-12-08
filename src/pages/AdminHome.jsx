@@ -9,6 +9,15 @@ import { when } from '../services/format';
 
 const ROLE = { counsellor: 'Counsellor', safeguarding_lead: 'Safeguarding lead' };
 
+// Same order of checks as the server (server/invites.js evaluateInvite).
+const codeState = (c) => {
+  const exp = toDate(c.expiresAt);
+  if (!c.active) return 'turned off';
+  if (exp && exp.getTime() <= Date.now()) return 'expired';
+  if ((c.uses || 0) >= (c.maxUses || 0)) return 'used up';
+  return exp ? `expires ${when(exp)}` : 'no expiry';
+};
+
 const AdminHome = () => {
   const { ngoId } = useAuth();
   const ngo = useLoad(() => getNgo(ngoId), [ngoId]);
@@ -33,7 +42,7 @@ const AdminHome = () => {
         {(rows) => <ul>{rows.map((c) => (
           <Row key={c.id} testId="admin-code">
             <p className="font-mono font-medium text-primary-900">{c.code} <span className="font-sans text-xs text-gray-400">{c.role === 'kid' ? 'kids' : 'staff'}</span></p>
-            <p className="text-gray-500">{centreName(c.centreId)} · {c.uses}/{c.maxUses} used · {c.active ? `expires ${when(toDate(c.expiresAt))}` : 'inactive'}</p>
+            <p className="text-gray-500" data-testid="admin-code-state">{centreName(c.centreId)} · {c.uses}/{c.maxUses} used · {codeState(c)}</p>
           </Row>
         ))}</ul>}
       </Panel>

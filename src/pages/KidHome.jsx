@@ -33,7 +33,11 @@ const Consented = () => {
   const profile = useLoad(() => getKidProfile(uid), [uid]);
   const ngo = useLoad(() => getNgo(ngoId), [ngoId]);
   const ageBand = profile.data?.ageBand;
-  const meets = useLoad(() => (ageBand ? listKidMeets(ngoId, ageBand) : []), [ngoId, ageBand]);
+  // meets need the age band from the profile: stay "Loading…" until it arrives (no false "no meets")
+  const meets = useLoad(() => {
+    if (profile.loading) return new Promise(() => {});
+    return ageBand ? listKidMeets(ngoId, ageBand) : [];
+  }, [ngoId, ageBand, profile.loading]);
   const requests = useLoad(() => listKidTalkRequests(ngoId, uid), [ngoId, uid]);
   const chats = useLoad(() => listKidChats(ngoId, uid), [ngoId, uid]);
 

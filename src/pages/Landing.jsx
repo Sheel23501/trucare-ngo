@@ -43,6 +43,9 @@ const Landing = ({ apiStatus = 'checking' }) => {
           <button onClick={signOut} className="text-sm text-gray-500 hover:text-primary-800">Sign out</button>
         </div>
       )}
+      {!user && (
+        <Link to="/join" className="mt-8 rounded-xl bg-primary-700 text-white px-5 py-2.5 font-semibold hover:bg-primary-800" data-testid="join-link">I have a code from my centre</Link>
+      )}
       {!user && showDevSignIn && <DevSignIn />}
 
       <p className="mt-10 text-xs text-gray-400">

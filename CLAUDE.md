@@ -38,6 +38,7 @@ npm run emulators  # Firebase emulators (project demo-trucare-ngo)
 npm run seed       # fill the running emulators with sample data
 npm run test:rules # Firestore rules tests on the emulator (tests/rules.test.js, node:test)
 npm run test:unit  # pure unit tests (tests/*.unit.test.js), no emulator
+npm run test:server # server code against the auth+firestore emulators (tests/*.emulator.test.js)
 npm run set-role -- <email|uid> <counsellor|safeguarding_lead|ngo_admin> --ngo <ngoId>  # staff claims (needs Admin)
 ```
 Env vars go in `.env` / `.env.local` (git-ignored). Template: `.env.example`.
@@ -106,7 +107,16 @@ ID token.
   `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run server`,
   `VITE_USE_FIREBASE_EMULATORS=true npm run dev`.
 
-## Current state (step 6.5, Phase 6 done)
-Data model, seed, server-set claims, role-based rules with tests, and read-only kid / counsellor /
-admin screens on Firestore. Next: Phase 7 (invite codes, kid PIN sign-in, guardian OTP consent,
-locked mode, counsellor accounts). See `NOTES.md`.
+## Joining (Phase 7)
+- 7.1 invite codes: `server/invites.js` — `normaliseCode`/`codeKeyOf` (codes are stored at
+  `inviteCodes/{lower-case code}`), pure `evaluateInvite` (not found / turned off / expired / used
+  up / wrong role / NGO inactive, each with a plain message in `INVITE_MESSAGES`), `checkInvite`
+  (read-only) and `redeemInvite(tx, code, {role, by})` which re-checks inside the caller's
+  transaction and returns `apply()` to bump `uses` (call it after all tx reads). Route
+  `POST /api/invites/check {code, role}` (`server/routes/invites.js`), public, 20 tries / 10 min
+  per IP, returns only NGO + centre names. Join screen `/join` (`src/pages/Join.jsx`), API helper
+  `src/services/api.js`.
+
+## Current state (step 7.1)
+Phase 6 done (model, seed, claims, rules, read-only screens). Phase 7 in progress: invite codes
+done; next 7.2 kid account + PIN sign-in. See `NOTES.md`.

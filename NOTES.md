@@ -41,6 +41,19 @@
   tests fail). `npm run test:unit` 5/5, seed + `setConsented` + `set-role` checked on the emulators,
   lint clean, build passes.
 
+- Step 7.1: invite codes. `server/invites.js` checks a code exists, is active, not expired, has
+  uses left, matches the account type and the NGO is active, with a plain message for each;
+  `redeemInvite` re-checks and uses one up inside the joining transaction (7.2/7.5), so a race for
+  the last use has one winner. Public `POST /api/invites/check` (rate-limited 20 / 10 min per IP
+  against code guessing; returns only NGO and centre names; checking never uses a code up). Join
+  screen `/join` with a link from the landing page. Seed adds expired / used-up / turned-off codes;
+  the admin list now labels those states. Also fixed a kid-home race where "no meets for your age"
+  flashed before the profile loaded. **Done-when verified:** `npm run test:server` 13/13 on the
+  emulators (each bad code rejected with its message and status, staff code only as a counsellor
+  invite, checking doesn't consume, redeem increments, 3 racing redeems of a 1-use code → exactly
+  one wins); browser 9/9 on `/join` (five bad codes show their message, a loosely typed good code
+  shows NGO + centre); `test:unit` 10/10; 6.5 browser suite 44/44; lint + build pass.
+
 - Step 6.5: replace mock data. The prototype's `src/ngo/data/mock.js` never existed (built from
   scratch, 6.1), so nothing imports mock data; instead this step built the base screens on
   Firestore that Phases 7–9 extend. All reads in `src/services/queries.js` / `ngoData.js`; auth

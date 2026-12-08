@@ -4,6 +4,7 @@ import Landing from './pages/Landing.jsx';
 import KidHome from './pages/KidHome.jsx';
 import CounsellorHome from './pages/CounsellorHome.jsx';
 import AdminHome from './pages/AdminHome.jsx';
+import Join from './pages/Join.jsx';
 import { RequireRole } from './components/ui.jsx';
 
 // TruCare NGO — a separate app from the Institutions product: child-safeguarding focused, and
@@ -21,6 +22,7 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing apiStatus={apiStatus} />} />
+      <Route path="/join" element={<Join />} />
       <Route path="/kid" element={<RequireRole roles={['kid']}><KidHome /></RequireRole>} />
       <Route path="/counsellor" element={<RequireRole roles={['counsellor', 'safeguarding_lead']}><CounsellorHome /></RequireRole>} />
       <Route path="/admin" element={<RequireRole roles={['ngo_admin']}><AdminHome /></RequireRole>} />
