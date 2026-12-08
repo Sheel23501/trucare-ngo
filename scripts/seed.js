@@ -9,11 +9,13 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { readFileSync } from 'node:fs';
 import { COLLECTIONS, SUBCOLLECTIONS, AGE_BANDS, ageBandFor } from '../src/config/model.js';
-import { buildClaims } from '../server/claims.js';
+import { buildClaims, buildPendingStaffClaims } from '../server/claims.js';
 import bcrypt from 'bcryptjs';
 
 // Seeded kids sign in with this PIN on the emulator (step 7.2). Not a secret: emulator data only.
 const SEED_PIN = '4826';
+// Seeded staff sign in with email + this password on the emulator (step 7.5). Emulator only.
+const SEED_STAFF_PASSWORD = 'password123';
 
 const hadEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
@@ -73,15 +75,22 @@ const run = async () => {
     { uid: 'cnsl-maya', name: 'Maya Nair', email: 'maya@asha.test', role: 'safeguarding_lead', approved: true, onDuty: false, centreIds: ['centre-north'] },
   ];
   for (const c of counsellors) {
-    await upsertUser(c.uid, { email: c.email, emailVerified: true, displayName: c.name }, buildClaims({ role: c.role, ngoId }));
+    await upsertUser(c.uid, { email: c.email, emailVerified: true, displayName: c.name, password: SEED_STAFF_PASSWORD }, buildClaims({ role: c.role, ngoId }));
     await db.collection(COLLECTIONS.counsellors).doc(c.uid).set({
       name: c.name, email: c.email, ngoId, role: c.role, approved: c.approved, onDuty: c.onDuty,
       centreIds: c.centreIds, createdAt: now,
     });
   }
 
+  // A counsellor who joined with a staff invite but isn't approved yet (step 7.5): no role claim.
+  await upsertUser('cnsl-new', { email: 'neha@asha.test', emailVerified: false, displayName: 'Neha Singh', password: SEED_STAFF_PASSWORD }, buildPendingStaffClaims({ ngoId }));
+  await db.collection(COLLECTIONS.counsellors).doc('cnsl-new').set({
+    name: 'Neha Singh', email: 'neha@asha.test', ngoId, role: 'counsellor', approved: false, onDuty: false,
+    centreIds: [], createdAt: now,
+  });
+
   // ---- NGO admin (Auth user + claims only; the admin panel is step 9.5) ----
-  await upsertUser('admin-asha', { email: 'admin@asha.test', emailVerified: true, displayName: 'Asha Admin' }, buildClaims({ role: 'ngo_admin', ngoId }));
+  await upsertUser('admin-asha', { email: 'admin@asha.test', emailVerified: true, displayName: 'Asha Admin', password: SEED_STAFF_PASSWORD }, buildClaims({ role: 'ngo_admin', ngoId }));
 
   // ---- Kids (test accounts) ----
   // Store only age band + birth year (not full DOB) for privacy. PIN hash is set at join (7.2).
@@ -188,6 +197,7 @@ const run = async () => {
   for (const [k, v] of Object.entries(counts)) console.log(`  ${k}: ${v}`);
   console.log(`  age bands in use: ${AGE_BANDS.join(', ')}`);
   console.log(`  seeded kids sign in as tc-10001 / tc-10002 / tc-10003 with PIN ${SEED_PIN} (emulator only)`);
+  console.log(`  seeded staff (ravi@, maya@, neha@ [pending], admin@asha.test) use password ${SEED_STAFF_PASSWORD} (emulator only)`);
 };
 
 run().then(() => process.exit(0)).catch((e) => { console.error('Seed failed:', e); process.exit(1); });

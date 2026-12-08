@@ -11,7 +11,7 @@ const showDevSignIn = import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
 // eslint-disable-next-line react/prop-types
 const Landing = ({ apiStatus = 'checking' }) => {
   const statusLabel = { checking: 'checking…', ok: 'connected', down: 'not reachable' }[apiStatus] || apiStatus;
-  const { user, role, signOut } = useAuth();
+  const { user, role, pendingRole, signOut } = useAuth();
   const statusColor = apiStatus === 'ok' ? 'text-primary-700' : apiStatus === 'down' ? 'text-red-600' : 'text-gray-400';
 
   return (
@@ -40,7 +40,7 @@ const Landing = ({ apiStatus = 'checking' }) => {
 
       {user && (
         <div className="mt-8 flex items-center gap-3">
-          <Link to={homeFor(role)} className="rounded-xl bg-primary-700 text-white px-4 py-2 font-semibold hover:bg-primary-800" data-testid="go-home">Go to my space</Link>
+          <Link to={homeFor(role, pendingRole)} className="rounded-xl bg-primary-700 text-white px-4 py-2 font-semibold hover:bg-primary-800" data-testid="go-home">Go to my space</Link>
           <button onClick={signOut} className="text-sm text-gray-500 hover:text-primary-800">Sign out</button>
         </div>
       )}
@@ -49,6 +49,9 @@ const Landing = ({ apiStatus = 'checking' }) => {
           <Link to="/join" className="rounded-xl bg-primary-700 text-white px-5 py-2.5 font-semibold hover:bg-primary-800" data-testid="join-link">I have a code from my centre</Link>
           <Link to="/sign-in" className="rounded-xl border border-primary-300 text-primary-800 px-5 py-2.5 font-semibold hover:bg-primary-50" data-testid="signin-link">Sign in</Link>
         </div>
+      )}
+      {!user && (
+        <p className="mt-4 text-sm text-gray-500">Counsellor or NGO staff? <Link to="/staff/sign-in" className="text-primary-700 font-semibold" data-testid="staff-signin-link">Staff sign in</Link></p>
       )}
       {!user && showDevSignIn && <DevSignIn />}
 

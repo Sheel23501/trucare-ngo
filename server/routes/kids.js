@@ -3,7 +3,8 @@
 //   POST /api/kids/sign-in  { username, pin }                 → { username, token }
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { joinKid, signInKid, KidError } from '../kids.js';
+import { joinKid, signInKid, changeKidPin, KidError } from '../kids.js';
+import { requireAuth } from '../auth.js';
 import { InviteError } from '../invites.js';
 import { adminApisAvailable } from '../firebaseAdmin.js';
 
@@ -36,9 +37,16 @@ export const kidsRouter = ({ joinPerHour = 60, signInPer10Min = 100 } = {}) => {
 
   router.post('/sign-in', limiter(signInPer10Min, 10), async (req, res) => {
     try {
-      const { username, token } = await signInKid({ username: req.body?.username, pin: req.body?.pin });
-      res.json({ username, token });
+      const { username, token, mustChangePin } = await signInKid({ username: req.body?.username, pin: req.body?.pin });
+      res.json({ username, token, mustChangePin });
     } catch (err) { send(res, err, 'sign-in'); }
+  });
+  // A signed-in kid sets a new PIN (after a staff reset). Allowed in locked mode.
+  router.post('/me/pin', limiter(signInPer10Min, 10), requireAuth({ roles: ['kid'], consent: false }), async (req, res) => {
+    try {
+      await changeKidPin(req.user.uid, req.body?.pin);
+      res.json({ ok: true });
+    } catch (err) { send(res, err, 'change-pin'); }
   });
   return router;
 };

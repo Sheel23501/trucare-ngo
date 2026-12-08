@@ -140,6 +140,20 @@ ID token.
   `HelplinesSheet.jsx` / `HelpButton` on every kid screen and the landing page. Kid pages
   `/kid/meets` (`KidMeets.jsx`) and `/kid/chats/:chatId` (`KidChat.jsx`), read-only until Phase 8.
 
-## Current state (step 7.4)
-Phase 6 done. Phase 7: invite codes, kid join + PIN sign-in and locked mode done; 7.3 (guardian
-OTP) waits on an SMS provider; next 7.5 counsellor accounts. See `NOTES.md`.
+- 7.5 counsellor accounts: `server/staff.js` + `server/routes/staff.js` (`/api/staff/*`).
+  `joinCounsellor` (public `POST /api/staff/join`): email + password, **only with a counsellor
+  invite**; creates `counsellors/{uid}` with `approved: false` and claims
+  `buildPendingStaffClaims` = `{ ngoId, pendingRole }` with **no role**, so the rules give nothing
+  and `/counsellor` shows the empty `PendingDashboard` (`RequireRole … allowPending`). NGO admin:
+  `POST /api/staff/invites` (single-use `TC-STAFF-XXXXXX`, 14 days) and
+  `POST /api/staff/counsellors/:uid/approve` (role claim, then profile, then audit). Forgot PIN:
+  `POST /api/staff/kids/:kidId/reset-pin` (assigned counsellor/lead, or the NGO admin) sets a
+  random 6-digit temporary PIN with `mustChangePin`, clears lockout, audit-logs it; kid sign-in
+  then returns `mustChangePin` → `/kid/new-pin` → `POST /api/kids/me/pin`. Audit entries via
+  `server/audit.js` `writeAudit`. Staff sign in at `/staff/sign-in` (Firebase email/password,
+  password-reset email); `/staff/join`. Seeded staff use password `password123`, and `cnsl-new`
+  (neha@asha.test) is pending (emulator only).
+
+## Current state (step 7.5)
+Phase 6 done. Phase 7 done except 7.3 (guardian OTP), which waits on an SMS provider + DLT
+registration (`NOTES.md` "Waiting on the team"). Next: Phase 8 (chat and group meets).

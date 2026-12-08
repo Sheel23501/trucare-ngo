@@ -20,9 +20,10 @@ const SignIn = () => {
     setBusy(true);
     setError('');
     try {
-      const { token } = await signInAsKid({ username, pin });
+      const { token, mustChangePin } = await signInAsKid({ username, pin });
       await signInWithCustomToken(auth, token);
-      navigate('/kid', { replace: true });
+      // after a counsellor/admin reset the PIN (7.5), the kid picks a new one first
+      navigate(mustChangePin ? '/kid/new-pin' : '/kid', { replace: true });
     } catch (err) {
       setError(err.message);
       setPin('');

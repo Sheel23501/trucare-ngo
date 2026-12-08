@@ -41,6 +41,24 @@
   tests fail). `npm run test:unit` 5/5, seed + `setConsented` + `set-role` checked on the emulators,
   lint clean, build passes.
 
+- Step 7.5: counsellor accounts. Email + password accounts made only with a counsellor invite
+  (`POST /api/staff/join`); a new counsellor is **pending**: claims `{ ngoId, pendingRole }` and no
+  role, so the 6.4 rules give them nothing (the rule "a staff role claim means approved" holds),
+  and `/counsellor` shows an empty dashboard with "Check again". The NGO admin makes single-use
+  staff invite codes and approves pending counsellors from the admin home (role claim first, then
+  the profile, then an audit entry). Forgot PIN: an assigned counsellor/lead or the NGO admin
+  issues a one-time 6-digit temporary PIN (told to the kid in person, never by SMS); it clears any
+  lockout, is audit-logged, and the kid must choose a new PIN at the next sign-in. Staff sign-in
+  page with a password-reset email. Also fixed (7.2): if making a kid's Auth user fails after the
+  invite was used, the use is now given back. **Done-when verified:** browser 24/24 — a new
+  counsellor joins with an admin-made code (a kid code is refused) and sees an empty dashboard
+  (four "Available after approval" panels, no data, no denied reads, sent away from `/admin`);
+  the seeded pending counsellor sees the same; the admin approves, it shows in the audit log, and
+  "Check again" opens the real dashboard; a counsellor resets an assigned kid's PIN, the old PIN
+  stops working, the temporary PIN forces a new PIN, and the new PIN works. `test:server` 48/48,
+  `test:rules` 77/77 (pending counsellor: every dashboard query fails, can't go on duty or
+  approve themselves), `test:unit` 18/18; earlier browser suites pass; lint + build pass.
+
 - Step 7.4: locked mode. Server: `server/auth.js` verifies Firebase ID tokens (revocation checked)
   for routes (`requireAuth`, unconsented kids get 403 `CONSENT_REQUIRED` unless a route opts out)
   and for every Socket.IO connection (`socketAuth`, so Phase 8 meet rooms refuse unconsented kids);
@@ -137,6 +155,11 @@
   that's fine or whether to keep the birth month too.
 - `npm audit` reports high-severity advisories in `@grpc/grpc-js` (via firebase) and `ws` (via
   socket.io); the fixes need major-version bumps, so they're left for a dependency-update step.
+- Counsellor emails (7.5) aren't verified before approval; the NGO admin approving a person they
+  invited is the check. If the team wants email verification too, add it before launch.
+- The dev sign-in (6.5) is no longer needed now that kids (7.2) and staff (7.5) can sign in for
+  real; it's still emulator-only. Remove it (and switch the 6.5 browser test to real sign-in) when
+  the team is happy.
 
 ## Waiting on the team
 - **A separate Firebase project for the NGO app** (never the Institutions project `trucare-76365`).
@@ -144,7 +167,8 @@
   messagingSenderId, appId) for `.env`, and a service-account JSON path for the server
   (`FIREBASE_SERVICE_ACCOUNT_PATH`, never committed). Until then, develop against the emulators
   (`npm run emulators`, `VITE_USE_FIREBASE_EMULATORS=true`).
-- Enable the needed Auth providers in that project (decided alongside Phase 7 joining/consent).
+- Enable **Email/Password** sign-in in that project (staff, 7.5); kids use custom tokens (7.2),
+  which need no provider. Customise the password-reset email template and sender in the console.
 - **Custom-token signing in production (7.2):** kid sign-in issues Firebase custom tokens. On the
   real project the server needs a service account that can sign them (a service-account JSON via
   `FIREBASE_SERVICE_ACCOUNT_PATH`, or the "Service Account Token Creator" role if using ADC).

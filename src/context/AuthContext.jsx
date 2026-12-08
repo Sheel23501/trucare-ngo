@@ -5,21 +5,27 @@ import { onAuthStateChanged, signOut as fbSignOut } from 'firebase/auth';
 import { auth } from '../config/firebase';
 
 const AuthContext = createContext(null);
+const EMPTY = { role: null, ngoId: null, consented: false, pendingRole: null };
 
 const readClaims = async (user, force = false) => {
   const { claims } = await user.getIdTokenResult(force);
-  return { role: claims.role || null, ngoId: claims.ngoId || null, consented: claims.consented === true };
+  return {
+    role: claims.role || null,
+    ngoId: claims.ngoId || null,
+    consented: claims.consented === true,
+    pendingRole: claims.pendingRole || null, // staff who joined but aren't approved yet (7.5)
+  };
 };
 
 // eslint-disable-next-line react/prop-types
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [claims, setClaims] = useState({ role: null, ngoId: null, consented: false });
+  const [claims, setClaims] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => onAuthStateChanged(auth, async (u) => {
     setUser(u);
-    setClaims(u ? await readClaims(u) : { role: null, ngoId: null, consented: false });
+    setClaims(u ? await readClaims(u) : EMPTY);
     setLoading(false);
   }), []);
 

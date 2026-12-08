@@ -1,7 +1,9 @@
 // NGO admin home (step 6.5): staff, invite codes, meets, consent count and the audit log for the
 // admin's own NGO. Read-only; invites, approvals, scheduling and impact numbers come in 9.5.
 // Admins don't see kids' chats or profiles.
-import { FiUsers, FiKey, FiCalendar, FiCheckCircle, FiFileText } from 'react-icons/fi';
+import { useState } from 'react';
+import { FiUsers, FiKey, FiCalendar, FiCheckCircle, FiFileText, FiUserPlus } from 'react-icons/fi';
+import { approveCounsellor, createStaffInvite } from '../services/api';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getNgo, listNgoCounsellors, listNgoInviteCodes, listNgoMeets, listNgoConsents, listNgoAuditLog, toDate } from '../services/ngoData';
 import { Shell, Panel, Row, useLoad } from '../components/ui.jsx';
@@ -18,14 +20,52 @@ const codeState = (c) => {
   return exp ? `expires ${when(exp)}` : 'no expiry';
 };
 
+// Staff invite (7.5): a single-use code the admin passes to a new counsellor.
+const InviteCounsellor = () => {
+  const [state, setState] = useState({ busy: false, code: null, error: '' });
+  const make = async () => {
+    setState({ busy: true, code: null, error: '' });
+    try {
+      const { code } = await createStaffInvite();
+      setState({ busy: false, code, error: '' });
+    } catch (err) {
+      setState({ busy: false, code: null, error: err.message });
+    }
+  };
+  return (
+    <div className="mt-3 border-t border-primary-50 pt-3">
+      <button onClick={make} disabled={state.busy} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 disabled:opacity-50" data-testid="invite-counsellor">
+        <FiUserPlus /> {state.busy ? 'Making a code…' : 'Invite a counsellor'}
+      </button>
+      {state.code && <p className="mt-1 text-sm text-gray-600" data-testid="staff-invite-code">Give them this one-time code: <span className="font-mono font-bold text-primary-900">{state.code}</span> (valid 14 days). They join at “Staff sign in → Join as a counsellor”.</p>}
+      {state.error && <p className="mt-1 text-sm text-red-600">{state.error}</p>}
+    </div>
+  );
+};
+
 const AdminHome = () => {
   const { ngoId } = useAuth();
   const ngo = useLoad(() => getNgo(ngoId), [ngoId]);
-  const staff = useLoad(() => listNgoCounsellors(ngoId), [ngoId]);
+  const [staffVersion, setStaffVersion] = useState(0);
+  const staff = useLoad(() => listNgoCounsellors(ngoId), [ngoId, staffVersion]);
+  const audit = useLoad(() => listNgoAuditLog(ngoId), [ngoId, staffVersion]);
+  const [approving, setApproving] = useState(null);
+  const [approveError, setApproveError] = useState('');
+  const approve = async (c) => {
+    setApproving(c.id);
+    setApproveError('');
+    try {
+      await approveCounsellor(c.id);
+      setStaffVersion((v) => v + 1);
+    } catch (err) {
+      setApproveError(err.message);
+    } finally {
+      setApproving(null);
+    }
+  };
   const codes = useLoad(() => listNgoInviteCodes(ngoId), [ngoId]);
   const meets = useLoad(() => listNgoMeets(ngoId), [ngoId]);
   const consents = useLoad(() => listNgoConsents(ngoId), [ngoId]);
-  const audit = useLoad(() => listNgoAuditLog(ngoId), [ngoId]);
   const centreName = (id) => ngo.data?.centres?.find((c) => c.id === id)?.name || 'All centres';
 
   return (
@@ -35,9 +75,24 @@ const AdminHome = () => {
           <Row key={c.id} testId="admin-staff-row">
             <p className="font-medium text-primary-900">{c.name} <span className="text-xs text-gray-400">{ROLE[c.role] || c.role}</span></p>
             <p className="text-gray-500">{c.approved ? 'Approved' : 'Pending approval'} · {c.onDuty ? 'On duty' : 'Off duty'}</p>
+            {!c.approved && (
+              <button onClick={() => approve(c)} disabled={approving === c.id} data-testid="approve-counsellor"
+                className="mt-1 rounded-lg bg-primary-700 text-white px-3 py-1 text-xs font-semibold hover:bg-primary-800 disabled:opacity-50">
+                {approving === c.id ? 'Approving…' : 'Approve'}
+              </button>
+            )}
           </Row>
         ))}</ul>}
       </Panel>
+      <section className="rounded-2xl bg-white border border-primary-100 p-5 shadow-sm" data-testid="admin-add-staff">
+        <h2 className="flex items-center gap-2 font-semibold text-primary-900">
+          <span className="w-8 h-8 rounded-xl bg-primary-100 text-primary-700 flex items-center justify-center"><FiUserPlus /></span>
+          Add counsellors
+        </h2>
+        <p className="mt-2 text-sm text-gray-500">New counsellors join with a one-time code and wait for your approval before they see any young people.</p>
+        {approveError && <p className="mt-2 text-sm text-red-600" data-testid="approve-error">{approveError}</p>}
+        <InviteCounsellor />
+      </section>
       <Panel title="Invite codes" icon={<FiKey />} state={codes} empty="No invite codes." testId="admin-codes">
         {(rows) => <ul>{rows.map((c) => (
           <Row key={c.id} testId="admin-code">

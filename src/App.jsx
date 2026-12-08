@@ -8,6 +8,9 @@ import Join from './pages/Join.jsx';
 import SignIn from './pages/SignIn.jsx';
 import KidMeets from './pages/KidMeets.jsx';
 import KidChat from './pages/KidChat.jsx';
+import NewPin from './pages/NewPin.jsx';
+import StaffJoin from './pages/StaffJoin.jsx';
+import StaffSignIn from './pages/StaffSignIn.jsx';
 import { RequireRole, RequireConsent } from './components/ui.jsx';
 
 // TruCare NGO — a separate app from the Institutions product: child-safeguarding focused, and
@@ -27,11 +30,15 @@ function App() {
       <Route path="/" element={<Landing apiStatus={apiStatus} />} />
       <Route path="/join" element={<Join />} />
       <Route path="/sign-in" element={<SignIn />} />
+      <Route path="/staff/sign-in" element={<StaffSignIn />} />
+      <Route path="/staff/join" element={<StaffJoin />} />
       <Route path="/kid" element={<RequireRole roles={['kid']}><KidHome /></RequireRole>} />
       {/* locked mode (7.4): everything under /kid except the home needs guardian consent */}
       <Route path="/kid/meets" element={<RequireRole roles={['kid']}><RequireConsent><KidMeets /></RequireConsent></RequireRole>} />
       <Route path="/kid/chats/:chatId" element={<RequireRole roles={['kid']}><RequireConsent><KidChat /></RequireConsent></RequireRole>} />
-      <Route path="/counsellor" element={<RequireRole roles={['counsellor', 'safeguarding_lead']}><CounsellorHome /></RequireRole>} />
+      <Route path="/kid/new-pin" element={<RequireRole roles={['kid']}><NewPin /></RequireRole>} />
+      {/* unapproved counsellors get in too, to an empty dashboard (7.5) */}
+      <Route path="/counsellor" element={<RequireRole roles={['counsellor', 'safeguarding_lead']} allowPending><CounsellorHome /></RequireRole>} />
       <Route path="/admin" element={<RequireRole roles={['ngo_admin']}><AdminHome /></RequireRole>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

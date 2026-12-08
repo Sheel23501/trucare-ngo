@@ -14,6 +14,7 @@ import { registerDevSignIn } from './server/devSignIn.js';
 import { invitesRouter } from './server/routes/invites.js';
 import { kidsRouter } from './server/routes/kids.js';
 import { requireAuth, socketAuth } from './server/auth.js';
+import { staffRouter } from './server/routes/staff.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 4100;
@@ -37,6 +38,8 @@ app.get('/api/health', (req, res) => {
 app.use('/api/invites', invitesRouter());
 // Kid join + PIN sign-in (step 7.2): public, rate-limited, per-account lockout.
 app.use('/api/kids', kidsRouter());
+// Counsellor accounts, staff invites, approval and PIN resets (step 7.5).
+app.use('/api/staff', staffRouter());
 
 // Who am I (step 7.4): lets a kid in locked mode see their own status; works before consent.
 app.get('/api/me', requireAuth({ consent: false }), (req, res) => {
@@ -70,7 +73,7 @@ io.on('connection', (socket) => {
 httpServer.listen(PORT, () => {
   console.log(`TruCare NGO server on http://localhost:${PORT}`);
   console.log(`  ${describeAdmin()}`);
-  console.log('  GET /api/health, POST /api/invites/check, POST /api/kids/join, POST /api/kids/sign-in');
+  console.log('  GET /api/health, /api/me; POST /api/invites/check, /api/kids/{join,sign-in,me/pin}, /api/staff/{join,invites,...}');
   if (devSignIn) console.log('  DEV: /api/dev/accounts, /api/dev/sign-in (Auth emulator only)');
 });
 

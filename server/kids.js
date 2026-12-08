@@ -9,6 +9,7 @@
 // Lockout: 5 wrong PINs → locked for 15 minutes (per account, on top of the route's IP limit).
 import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from './firebaseAdmin.js';
 import { buildClaims } from './claims.js';
 import { redeemInvite } from './invites.js';
@@ -18,7 +19,7 @@ export const MIN_AGE = 12;
 export const MAX_AGE = 18;
 export const MAX_TRIES = 5;
 export const LOCK_MINUTES = 15;
-const BCRYPT_COST = 10;
+export const BCRYPT_COST = 10;
 
 export class KidError extends Error {
   constructor(code, message, status = 400, extra = {}) {
@@ -105,7 +106,7 @@ export const joinKid = async ({ code, dob, pin }) => {
   const uid = kids().doc().id;
 
   // One transaction: re-check + use the invite, pick a free username, create the kid docs.
-  const { username, ngoId, centreId } = await adminDb().runTransaction(async (tx) => {
+  const { username, ngoId, centreId, codeKey } = await adminDb().runTransaction(async (tx) => {
     const invite = await redeemInvite(tx, code, { role: 'kid', by: uid });
     let name = null;
     for (let i = 0; i < 8 && !name; i += 1) {
@@ -124,7 +125,7 @@ export const joinKid = async ({ code, dob, pin }) => {
       joinedAt: new Date(),
     });
     tx.create(pinRef(uid), { pinHash, failedAttempts: 0, lockedUntil: null, pinSetAt: new Date() });
-    return { username: name, ngoId: invite.ngoId, centreId: invite.centreId };
+    return { username: name, ngoId: invite.ngoId, centreId: invite.centreId, codeKey: invite.codeKey };
   });
 
   // Auth user + claims. If this fails, undo the Firestore docs so the kid can simply try again.
@@ -132,7 +133,10 @@ export const joinKid = async ({ code, dob, pin }) => {
     await adminAuth().createUser({ uid, displayName: username });
     await adminAuth().setCustomUserClaims(uid, buildClaims({ role: 'kid', ngoId, consented: false }));
   } catch (err) {
-    await Promise.allSettled([pinRef(uid).delete(), kids().doc(uid).delete(), adminAuth().deleteUser(uid)]);
+    await Promise.allSettled([
+      pinRef(uid).delete(), kids().doc(uid).delete(), adminAuth().deleteUser(uid),
+      adminDb().collection(COLLECTIONS.inviteCodes).doc(codeKey).update({ uses: FieldValue.increment(-1) }), // give the use back
+    ]);
     throw err;
   }
   const token = await adminAuth().createCustomToken(uid);
@@ -155,7 +159,7 @@ export const signInKid = async ({ username, pin }) => {
     const ok = data.pinHash ? await bcrypt.compare(p, data.pinHash) : false;
     const state = nextLockState(data, { ok });
     if (state.write) tx.set(pinRef(uid), state.write, { merge: true });
-    return state;
+    return { ...state, mustChangePin: data.mustChangePin === true };
   });
 
   if (result.outcome === 'locked' || result.outcome === 'now-locked') fail('LOCKED', 423, { minutesLeft: result.minutesLeft });
@@ -164,5 +168,12 @@ export const signInKid = async ({ username, pin }) => {
 
   const user = await adminAuth().getUser(uid).catch(() => null);
   if (!user || user.disabled) fail('ACCOUNT_DISABLED', 403);
-  return { uid, username: name, token: await adminAuth().createCustomToken(uid) };
+  return { uid, username: name, mustChangePin: result.mustChangePin === true, token: await adminAuth().createCustomToken(uid) };
+};
+
+/** A kid replaces a temporary PIN (after a staff reset, 7.5) or changes theirs. */
+export const changeKidPin = async (uid, pin) => {
+  const goodPin = checkPin(pin);
+  const pinHash = await bcrypt.hash(goodPin, BCRYPT_COST);
+  await pinRef(uid).set({ pinHash, mustChangePin: false, failedAttempts: 0, lockedUntil: null, pinSetAt: new Date() }, { merge: true });
 };

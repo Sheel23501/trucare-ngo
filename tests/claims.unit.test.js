@@ -1,7 +1,7 @@
 // Unit tests for server/claims.js (step 6.4). No emulator needed: npm run test:unit
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildClaims, ClaimsError } from '../server/claims.js';
+import { buildClaims, buildPendingStaffClaims, ClaimsError } from '../server/claims.js';
 
 test('kid claims carry role, ngoId and consented (default false)', () => {
   assert.deepEqual(buildClaims({ role: 'kid', ngoId: 'ngo-asha' }), { role: 'kid', ngoId: 'ngo-asha', consented: false });
@@ -30,4 +30,13 @@ test('rejects unknown roles, Institutions roles and bad NGO ids', () => {
   for (const ngoId of [undefined, '', 'NGO Asha', 'a', '../x', 42]) {
     assert.throws(() => buildClaims({ role: 'kid', ngoId }), ClaimsError);
   }
+});
+
+test('pending staff claims carry no role; approval removes pendingRole', () => {
+  const pending = buildPendingStaffClaims({ ngoId: 'ngo-asha' });
+  assert.deepEqual(pending, { ngoId: 'ngo-asha', pendingRole: 'counsellor' });
+  assert.equal('role' in pending, false);
+  assert.deepEqual(buildClaims({ role: 'counsellor', ngoId: 'ngo-asha' }, pending), { role: 'counsellor', ngoId: 'ngo-asha' });
+  assert.throws(() => buildPendingStaffClaims({ ngoId: 'ngo-asha', pendingRole: 'ngo_admin' }), ClaimsError);
+  assert.throws(() => buildPendingStaffClaims({ ngoId: 'bad id' }), ClaimsError);
 });

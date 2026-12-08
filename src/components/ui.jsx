@@ -8,6 +8,7 @@ import { homeFor } from '../services/format';
 import { HelpButton } from './HelplinesSheet.jsx';
 
 const ROLE_LABEL = { kid: 'Member', counsellor: 'Counsellor', safeguarding_lead: 'Safeguarding lead', ngo_admin: 'NGO admin' };
+const PENDING_LABEL = 'Awaiting approval';
 
 // Load data for one panel; each panel fails on its own, so one denied read doesn't blank a screen.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -30,7 +31,7 @@ export const useLoad = (fn, deps) => {
 };
 
 export const Shell = ({ title, subtitle, back, children }) => {
-  const { role, signOut } = useAuth();
+  const { role, pendingRole, signOut } = useAuth();
   return (
     <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white">
       <header className="bg-white border-b border-primary-100">
@@ -40,6 +41,7 @@ export const Shell = ({ title, subtitle, back, children }) => {
             <span className="font-extrabold text-primary-900">TruCare NGO</span>
           </Link>
           {role && <span className="ml-2 text-xs rounded-full bg-primary-100 text-primary-800 px-2 py-0.5" data-testid="role-badge">{ROLE_LABEL[role] || role}</span>}
+          {!role && pendingRole && <span className="ml-2 text-xs rounded-full bg-amber-100 text-amber-800 px-2 py-0.5" data-testid="role-badge">{PENDING_LABEL}</span>}
           <button onClick={signOut} className="ml-auto inline-flex items-center gap-1 text-sm text-gray-500 hover:text-primary-800" data-testid="sign-out">
             <FiLogOut className="w-4 h-4" /> Sign out
           </button>
@@ -86,10 +88,12 @@ export const RequireConsent = ({ children }) => {
 };
 
 // Route guard: only these roles; everyone else goes to their own home.
-export const RequireRole = ({ roles, children }) => {
-  const { user, role, loading } = useAuth();
+// `allowPending`: also let in staff who joined but aren't approved (they see an empty dashboard).
+export const RequireRole = ({ roles, allowPending = false, children }) => {
+  const { user, role, pendingRole, loading } = useAuth();
   if (loading) return <p className="p-6 text-gray-400">Loading…</p>;
   if (!user) return <Navigate to="/" replace />;
-  if (!roles.includes(role)) return <Navigate to={homeFor(role)} replace />;
+  const pendingOk = allowPending && !role && pendingRole && roles.includes(pendingRole);
+  if (!roles.includes(role) && !pendingOk) return <Navigate to={homeFor(role, pendingRole)} replace />;
   return children;
 };

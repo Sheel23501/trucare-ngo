@@ -10,7 +10,7 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebas
 import {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, serverTimestamp,
 } from 'firebase/firestore';
-import { buildClaims } from '../server/claims.js';
+import { buildClaims, buildPendingStaffClaims } from '../server/claims.js';
 import { refs, queries } from '../src/services/queries.js';
 
 const PROJECT_ID = 'demo-trucare-ngo';
@@ -449,5 +449,34 @@ describe('screen queries', () => {
     await assertFails(getDocs(queries.ngoConsents(ravi(), NGO)));
     await assertFails(getDocs(queries.ngoAuditLog(ravi(), NGO)));
     await assertFails(getDocs(queries.ngoCounsellors(kidA(), NGO)));
+  });
+});
+
+// Step 7.5: a counsellor who joined but isn't approved has { ngoId, pendingRole } and no role.
+describe('pending (unapproved) counsellor sees an empty dashboard', () => {
+  const pending = () => as('neha', buildPendingStaffClaims({ ngoId: NGO }));
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'counsellors', 'neha'), { name: 'Neha', email: 'n@a.test', ngoId: NGO, role: 'counsellor', approved: false, onDuty: false });
+      // even if a kid were (wrongly) assigned, a pending counsellor must not see them
+      await setDoc(doc(ctx.firestore(), 'kids', 'kidP'), { username: 'tc-p', ngoId: NGO, centreId: 'c1', ageBand: '15-16', consented: true, assignedCounsellorId: 'neha' });
+    });
+  });
+  test('reads their own profile (to show "waiting for approval")', async () => {
+    await assertSucceeds(getDoc(refs.counsellor(pending(), 'neha')));
+  });
+  test('every dashboard query fails', async () => {
+    const db = pending();
+    await assertFails(getDocs(queries.talkQueue(db, NGO)));
+    await assertFails(getDocs(queries.counsellorKids(db, NGO, 'neha')));
+    await assertFails(getDoc(doc(db, 'kids', 'kidP')));
+    await assertFails(getDocs(queries.counsellorChats(db, NGO, 'neha')));
+    await assertFails(getDocs(queries.ngoMeets(db, NGO)));
+    await assertFails(getDocs(queries.ngoCounsellors(db, NGO)));
+    await assertFails(getDoc(refs.ngo(db, NGO)));
+  });
+  test("can't switch themselves on duty or approve themselves", async () => {
+    await assertFails(updateDoc(doc(pending(), 'counsellors', 'neha'), { onDuty: true }));
+    await assertFails(updateDoc(doc(pending(), 'counsellors', 'neha'), { approved: true }));
   });
 });
