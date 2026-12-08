@@ -14,9 +14,10 @@
     "set-role": "node scripts/set-role.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-trucare-ngo \"node --test tests/rules.test.js\"",
     "test:unit": "node --test tests/*.unit.test.js",
-    "test:server": "firebase emulators:exec --only auth,firestore --project demo-trucare-ngo \"node --test --test-force-exit --test-timeout=60000 tests/*.emulator.test.js\""
+    "test:server": "firebase emulators:exec --only auth,firestore --project demo-trucare-ngo \"node --test --test-concurrency=1 --test-force-exit --test-timeout=60000 tests/*.emulator.test.js\""
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^5.2.1",

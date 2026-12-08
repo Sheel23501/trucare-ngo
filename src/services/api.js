@@ -24,3 +24,7 @@ export const postJson = async (path, body, { token } = {}) => {
 };
 
 export const checkInviteCode = (code, role = 'kid') => postJson('/api/invites/check', { code, role });
+
+// Kid accounts (step 7.2): both return { username, token } (a Firebase custom token).
+export const joinAsKid = ({ code, dob, pin }) => postJson('/api/kids/join', { code, dob, pin });
+export const signInAsKid = ({ username, pin }) => postJson('/api/kids/sign-in', { username, pin });

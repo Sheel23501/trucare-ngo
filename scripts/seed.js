@@ -10,6 +10,10 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { readFileSync } from 'node:fs';
 import { COLLECTIONS, SUBCOLLECTIONS, AGE_BANDS, ageBandFor } from '../src/config/model.js';
 import { buildClaims } from '../server/claims.js';
+import bcrypt from 'bcryptjs';
+
+// Seeded kids sign in with this PIN on the emulator (step 7.2). Not a secret: emulator data only.
+const SEED_PIN = '4826';
 
 const hadEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
@@ -97,9 +101,9 @@ const run = async () => {
       joinedAt: now,
     });
     // PIN hash and lockout live in a server-only doc (step 6.4): the kid and their counsellor can
-    // read kids/{uid}, and a hash of a short PIN is easy to brute-force. Set at join (step 7.2).
+    // read kids/{uid}, and a hash of a short PIN is easy to brute-force. Real kids set it at join (7.2).
     await db.collection(COLLECTIONS.kids).doc(k.uid).collection(SUBCOLLECTIONS.private).doc('pin').set({
-      pinHash: null, failedAttempts: 0, lockedUntil: null,
+      pinHash: await bcrypt.hash(SEED_PIN, 10), failedAttempts: 0, lockedUntil: null, pinSetAt: now,
     });
   }
 
@@ -183,6 +187,7 @@ const run = async () => {
   console.log('Seed complete. Document counts by collection:');
   for (const [k, v] of Object.entries(counts)) console.log(`  ${k}: ${v}`);
   console.log(`  age bands in use: ${AGE_BANDS.join(', ')}`);
+  console.log(`  seeded kids sign in as tc-10001 / tc-10002 / tc-10003 with PIN ${SEED_PIN} (emulator only)`);
 };
 
 run().then(() => process.exit(0)).catch((e) => { console.error('Seed failed:', e); process.exit(1); });

@@ -41,6 +41,24 @@
   tests fail). `npm run test:unit` 5/5, seed + `setConsented` + `set-role` checked on the emulators,
   lint clean, build passes.
 
+- Step 7.2: kid account and PIN sign-in. `server/kids.js` + `POST /api/kids/join` /
+  `POST /api/kids/sign-in`. Join checks age 12–18 from the DOB (stores only `birthYear` + age band),
+  checks the PIN (4–6 digits, not 0000/1234-style), and in one transaction uses the invite and
+  creates `kids/{uid}` with a unique `tc-NNNNN` username and a bcrypt (`bcryptjs`, cost 10) hash in
+  the server-only `kids/{uid}/private/pin`; then the Auth user with kid claims (`consented: false`),
+  rolled back if Auth fails. Sign-in returns a Firebase custom token; unknown username and wrong
+  PIN get the same answer; 5 wrong PINs lock the account for 15 min (even the right PIN is refused
+  until then); disabled accounts are refused. Screens `/join` (code → DOB + PIN → "write down your
+  username" → locked home) and `/sign-in`. Per-IP limits are generous (join 60/h, sign-in 100/10 min)
+  because a class joins from one centre's Wi-Fi. Seeded kids now have PIN `4826` (emulator only).
+  **Done-when verified:** browser 15/15 — a kid joins (11-year-old, mismatched and easy PINs
+  refused first with no account or code use), sees the username, lands on the locked screen, logs
+  out, is refused with a wrong PIN, logs back in with username + PIN; 5 wrong PINs pause the
+  account and the right PIN is refused while paused. `test:server` 27/27 (join, age bounds, no DOB
+  stored, bcrypt hash, invite use, unique usernames, same answer for wrong PIN / unknown user,
+  lockout + unlock after 15 min, disabled account, IP limit); `test:unit` 17/17; 7.1 and 6.5
+  browser suites still pass; lint + build pass.
+
 - Step 7.1: invite codes. `server/invites.js` checks a code exists, is active, not expired, has
   uses left, matches the account type and the NGO is active, with a plain message for each;
   `redeemInvite` re-checks and uses one up inside the joining transaction (7.2/7.5), so a race for
@@ -95,6 +113,14 @@
   tokens when the Auth emulator is configured, outside production and without a service account.
   Remove `server/devSignIn.js` and `src/components/DevSignIn.jsx` once 7.2/7.5 sign-in works.
 - Helplines (`src/config/helplines.js`: Childline 1098, Emergency 112) need the NGO to confirm.
+- Kid PINs (7.2): 4–6 digits with trivial ones refused. With the 5-try / 15-minute lockout a
+  4-digit PIN takes weeks to guess online; please confirm 4 digits is acceptable for 12-year-olds,
+  or require 6. Forgot-PIN reset is by a counsellor/admin (7.5), not SMS.
+- Age bands (7.2) are set at join from the age; only the birth year is kept, so a later job that
+  moves kids up a band as they age can only be approximate (±1 year). Decide before 8.3 whether
+  that's fine or whether to keep the birth month too.
+- `npm audit` reports high-severity advisories in `@grpc/grpc-js` (via firebase) and `ws` (via
+  socket.io); the fixes need major-version bumps, so they're left for a dependency-update step.
 
 ## Waiting on the team
 - **A separate Firebase project for the NGO app** (never the Institutions project `trucare-76365`).
@@ -103,3 +129,6 @@
   (`FIREBASE_SERVICE_ACCOUNT_PATH`, never committed). Until then, develop against the emulators
   (`npm run emulators`, `VITE_USE_FIREBASE_EMULATORS=true`).
 - Enable the needed Auth providers in that project (decided alongside Phase 7 joining/consent).
+- **Custom-token signing in production (7.2):** kid sign-in issues Firebase custom tokens. On the
+  real project the server needs a service account that can sign them (a service-account JSON via
+  `FIREBASE_SERVICE_ACCOUNT_PATH`, or the "Service Account Token Creator" role if using ADC).

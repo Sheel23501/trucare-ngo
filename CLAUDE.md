@@ -117,6 +117,19 @@ ID token.
   per IP, returns only NGO + centre names. Join screen `/join` (`src/pages/Join.jsx`), API helper
   `src/services/api.js`.
 
-## Current state (step 7.1)
-Phase 6 done (model, seed, claims, rules, read-only screens). Phase 7 in progress: invite codes
-done; next 7.2 kid account + PIN sign-in. See `NOTES.md`.
+- 7.2 kid accounts: `server/kids.js` — `checkAge` (12–18 from DOB; stores only `birthYear` +
+  `ageBand`, never the DOB), `checkPin` (4–6 digits, not all-same or in a row), `joinKid` (one
+  transaction: `redeemInvite`, unique `tc-NNNNN` username, `kids/{uid}` + bcrypt hash in
+  `kids/{uid}/private/pin`; then the Auth user with `buildClaims({role:'kid', consented:false})`,
+  undone if Auth fails) and `signInKid` (same 401 for unknown username and wrong PIN; 5 wrong →
+  423 for 15 min, `nextLockState` pure; disabled Auth user → 403). Both return a Firebase custom
+  token. Routes `server/routes/kids.js`: `POST /api/kids/join`, `POST /api/kids/sign-in`
+  (per-IP limits are generous for shared centre Wi-Fi; the per-account lockout guards PINs).
+  Screens: `/join` (code → DOB + PIN → username to write down → `/kid`), `/sign-in`
+  (`src/pages/SignIn.jsx`), shared `AuthCard.jsx`, `PinInput.jsx`. Seeded kids `tc-10001..3` sign
+  in with PIN `4826` (emulator only). `npm run test:server` runs emulator test files one at a time
+  (they share one emulator).
+
+## Current state (step 7.2)
+Phase 6 done. Phase 7: invite codes and kid join + PIN sign-in done; next 7.3 guardian OTP consent
+(needs an SMS provider account). See `NOTES.md`.

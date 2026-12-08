@@ -44,7 +44,10 @@ const Landing = ({ apiStatus = 'checking' }) => {
         </div>
       )}
       {!user && (
-        <Link to="/join" className="mt-8 rounded-xl bg-primary-700 text-white px-5 py-2.5 font-semibold hover:bg-primary-800" data-testid="join-link">I have a code from my centre</Link>
+        <div className="mt-8 flex flex-col sm:flex-row items-center gap-3">
+          <Link to="/join" className="rounded-xl bg-primary-700 text-white px-5 py-2.5 font-semibold hover:bg-primary-800" data-testid="join-link">I have a code from my centre</Link>
+          <Link to="/sign-in" className="rounded-xl border border-primary-300 text-primary-800 px-5 py-2.5 font-semibold hover:bg-primary-50" data-testid="signin-link">Sign in</Link>
+        </div>
       )}
       {!user && showDevSignIn && <DevSignIn />}
 

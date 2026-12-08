@@ -12,6 +12,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { describeAdmin, adminApisAvailable } from './server/firebaseAdmin.js';
 import { registerDevSignIn } from './server/devSignIn.js';
 import { invitesRouter } from './server/routes/invites.js';
+import { kidsRouter } from './server/routes/kids.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 4100;
@@ -33,6 +34,8 @@ app.get('/api/health', (req, res) => {
 
 // Invite codes (step 7.1): public check, tightly rate-limited.
 app.use('/api/invites', invitesRouter());
+// Kid join + PIN sign-in (step 7.2): public, rate-limited, per-account lockout.
+app.use('/api/kids', kidsRouter());
 
 // DEV ONLY: emulator sign-in until real sign-in lands in Phase 7 (never registered in production).
 const devSignIn = registerDevSignIn(app);
@@ -57,7 +60,7 @@ io.on('connection', (socket) => {
 httpServer.listen(PORT, () => {
   console.log(`TruCare NGO server on http://localhost:${PORT}`);
   console.log(`  ${describeAdmin()}`);
-  console.log('  GET /api/health, POST /api/invites/check');
+  console.log('  GET /api/health, POST /api/invites/check, POST /api/kids/join, POST /api/kids/sign-in');
   if (devSignIn) console.log('  DEV: /api/dev/accounts, /api/dev/sign-in (Auth emulator only)');
 });
 
