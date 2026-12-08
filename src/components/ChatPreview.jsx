@@ -5,7 +5,7 @@ import { listChatMessages, toDate } from '../services/ngoData';
 import { useLoad } from './ui.jsx';
 import { when } from '../services/format';
 
-const Messages = ({ chatId, me }) => {
+export const Messages = ({ chatId, me }) => {
   const state = useLoad(() => listChatMessages(chatId), [chatId]);
   if (state.loading) return <p className="text-gray-400 mt-2">Loading…</p>;
   if (state.error) return <p className="text-red-600 mt-2" data-testid="panel-error">Couldn’t load messages.</p>;

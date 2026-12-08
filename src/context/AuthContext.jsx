@@ -23,8 +23,12 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   }), []);
 
+  // Force a new ID token so server-side claim changes (e.g. consent, 7.3) take effect; returns them.
   const refreshClaims = useCallback(async () => {
-    if (auth.currentUser) setClaims(await readClaims(auth.currentUser, true));
+    if (!auth.currentUser) return null;
+    const next = await readClaims(auth.currentUser, true);
+    setClaims(next);
+    return next;
   }, []);
 
   const signOut = useCallback(() => fbSignOut(auth), []);

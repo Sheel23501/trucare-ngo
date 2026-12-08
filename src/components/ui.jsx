@@ -5,6 +5,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { FiShield, FiLogOut } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext.jsx';
 import { homeFor } from '../services/format';
+import { HelpButton } from './HelplinesSheet.jsx';
 
 const ROLE_LABEL = { kid: 'Member', counsellor: 'Counsellor', safeguarding_lead: 'Safeguarding lead', ngo_admin: 'NGO admin' };
 
@@ -28,7 +29,7 @@ export const useLoad = (fn, deps) => {
   return state;
 };
 
-export const Shell = ({ title, subtitle, children }) => {
+export const Shell = ({ title, subtitle, back, children }) => {
   const { role, signOut } = useAuth();
   return (
     <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white">
@@ -45,10 +46,12 @@ export const Shell = ({ title, subtitle, children }) => {
         </div>
       </header>
       <main className="max-w-5xl mx-auto px-4 py-6">
+        {back && <Link to={back} className="text-sm text-gray-500 hover:text-primary-800" data-testid="back-link">← Back</Link>}
         <h1 className="text-2xl font-extrabold text-primary-900" data-testid="screen-title">{title}</h1>
         {subtitle && <p className="text-gray-500 mt-1">{subtitle}</p>}
         <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">{children}</div>
       </main>
+      {role === 'kid' && <HelpButton />}
     </div>
   );
 };
@@ -73,6 +76,14 @@ export const Panel = ({ title, icon, state, empty = 'Nothing here yet.', testId,
 export const Row = ({ children, testId }) => (
   <li className="py-2 border-b last:border-0 border-primary-50" data-testid={testId}>{children}</li>
 );
+
+// Locked mode (7.4): a kid without guardian consent can't open anything but the waiting screen
+// (/kid) and the helplines sheet. The Firestore rules and the server enforce the same.
+export const RequireConsent = ({ children }) => {
+  const { role, consented } = useAuth();
+  if (role === 'kid' && !consented) return <Navigate to="/kid" replace />;
+  return children;
+};
 
 // Route guard: only these roles; everyone else goes to their own home.
 export const RequireRole = ({ roles, children }) => {

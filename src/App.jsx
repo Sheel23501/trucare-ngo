@@ -6,7 +6,9 @@ import CounsellorHome from './pages/CounsellorHome.jsx';
 import AdminHome from './pages/AdminHome.jsx';
 import Join from './pages/Join.jsx';
 import SignIn from './pages/SignIn.jsx';
-import { RequireRole } from './components/ui.jsx';
+import KidMeets from './pages/KidMeets.jsx';
+import KidChat from './pages/KidChat.jsx';
+import { RequireRole, RequireConsent } from './components/ui.jsx';
 
 // TruCare NGO — a separate app from the Institutions product: child-safeguarding focused, and
 // with NO AI and NO emotion detection. Screens read Firestore under the 6.4 rules (step 6.5).
@@ -26,6 +28,9 @@ function App() {
       <Route path="/join" element={<Join />} />
       <Route path="/sign-in" element={<SignIn />} />
       <Route path="/kid" element={<RequireRole roles={['kid']}><KidHome /></RequireRole>} />
+      {/* locked mode (7.4): everything under /kid except the home needs guardian consent */}
+      <Route path="/kid/meets" element={<RequireRole roles={['kid']}><RequireConsent><KidMeets /></RequireConsent></RequireRole>} />
+      <Route path="/kid/chats/:chatId" element={<RequireRole roles={['kid']}><RequireConsent><KidChat /></RequireConsent></RequireRole>} />
       <Route path="/counsellor" element={<RequireRole roles={['counsellor', 'safeguarding_lead']}><CounsellorHome /></RequireRole>} />
       <Route path="/admin" element={<RequireRole roles={['ngo_admin']}><AdminHome /></RequireRole>} />
       <Route path="*" element={<Navigate to="/" replace />} />

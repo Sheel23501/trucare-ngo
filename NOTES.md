@@ -41,6 +41,22 @@
   tests fail). `npm run test:unit` 5/5, seed + `setConsented` + `set-role` checked on the emulators,
   lint clean, build passes.
 
+- Step 7.4: locked mode. Server: `server/auth.js` verifies Firebase ID tokens (revocation checked)
+  for routes (`requireAuth`, unconsented kids get 403 `CONSENT_REQUIRED` unless a route opts out)
+  and for every Socket.IO connection (`socketAuth`, so Phase 8 meet rooms refuse unconsented kids);
+  `GET /api/me` works in locked mode. Client: every kid page but the waiting screen sits behind
+  `RequireConsent`; the waiting screen has a "Check again" button that refreshes the ID token to
+  pick up consent (what 7.3 will set); a Help button opens the helplines sheet on every kid screen
+  and the landing page; thin read-only `/kid/meets` and `/kid/chats/:id` pages so there is
+  something to lock. Firestore rules (6.4) already deny an unconsented kid everything.
+  **Done-when verified:** browser 19/19 — an unconsented kid opening `/kid/meets`, a chat,
+  `/counsellor` or `/admin` is sent back to the waiting screen, makes no denied reads, can open
+  the helplines sheet, "Check again" says not yet, and once consent is set the same session opens
+  up; a consented kid opens meets and their chat, but not someone else's chat. `test:server` 36/36
+  (HTTP: locked kid refused, consented kid and counsellor allowed, roles enforced, bad/no token
+  refused; sockets: locked kid, no token and revoked sessions refused). Earlier browser suites
+  still pass; lint + build pass.
+
 - Step 7.2: kid account and PIN sign-in. `server/kids.js` + `POST /api/kids/join` /
   `POST /api/kids/sign-in`. Join checks age 12–18 from the DOB (stores only `birthYear` + age band),
   checks the PIN (4–6 digits, not 0000/1234-style), and in one transaction uses the invite and
@@ -132,3 +148,16 @@
 - **Custom-token signing in production (7.2):** kid sign-in issues Firebase custom tokens. On the
   real project the server needs a service account that can sign them (a service-account JSON via
   `FIREBASE_SERVICE_ACCOUNT_PATH`, or the "Service Account Token Creator" role if using ADC).
+- **Step 7.3 guardian OTP consent is blocked** until the team provides an SMS route. Needed:
+  1. A decision: Twilio Verify or MSG91 (MSG91 is usually cheaper and simpler for India-only).
+  2. The account and its credentials, put in `.env` on the server only (never committed):
+     Twilio — Account SID, Auth Token (or API key + secret), Verify Service SID;
+     MSG91 — auth key, OTP template ID, sender ID.
+  3. India DLT registration (required for SMS to Indian numbers): the NGO's entity (PE) ID, an
+     approved sender ID/header, and the OTP message approved as a DLT template in **English and
+     Hindi**. The text must say the guardian will never see the child's chats. Please have the
+     Hindi and English wording reviewed (safeguarding/legal) before registering it.
+  4. A test phone number to confirm the Done-when ("a real phone gets the SMS").
+  Once those exist: OTP send/verify routes (resend after 60 s, max 5 per day), a `consents`
+  record, and `setConsented(uid, true)` (already in `server/roles.js`); the waiting screen's
+  "Check again" (7.4) then opens the account.

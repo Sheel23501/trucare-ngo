@@ -3,6 +3,7 @@ import { FiShield, FiHeart, FiUsers } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext.jsx';
 import { homeFor } from '../services/format';
 import DevSignIn from '../components/DevSignIn.jsx';
+import { HelpButton } from '../components/HelplinesSheet.jsx';
 
 const showDevSignIn = import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
 
@@ -50,6 +51,8 @@ const Landing = ({ apiStatus = 'checking' }) => {
         </div>
       )}
       {!user && showDevSignIn && <DevSignIn />}
+
+      <HelpButton />
 
       <p className="mt-10 text-xs text-gray-400">
         Backend: <span className={statusColor} data-testid="api-status">{statusLabel}</span>

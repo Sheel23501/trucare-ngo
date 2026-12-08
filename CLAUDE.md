@@ -130,6 +130,16 @@ ID token.
   in with PIN `4826` (emulator only). `npm run test:server` runs emulator test files one at a time
   (they share one emulator).
 
-## Current state (step 7.2)
-Phase 6 done. Phase 7: invite codes and kid join + PIN sign-in done; next 7.3 guardian OTP consent
-(needs an SMS provider account). See `NOTES.md`.
+- 7.3 guardian OTP consent: **blocked** on an SMS provider account (see `NOTES.md`).
+- 7.4 locked mode: `server/auth.js` — `requireAuth({ roles, consent })` (Bearer ID token, revocation
+  checked; `consent: true` by default keeps unconsented kids out with 403 `CONSENT_REQUIRED`; use
+  `consent: false` only for routes locked mode allows, like `GET /api/me` and 7.3's consent routes)
+  and `socketAuth()` on every Socket.IO connection (meets, Phase 8). Client: `RequireConsent`
+  (`src/components/ui.jsx`) wraps every `/kid/*` route except `/kid`, which shows the waiting
+  screen with "Check again" (`refreshClaims()` forces a new ID token to pick up the consent claim).
+  `HelplinesSheet.jsx` / `HelpButton` on every kid screen and the landing page. Kid pages
+  `/kid/meets` (`KidMeets.jsx`) and `/kid/chats/:chatId` (`KidChat.jsx`), read-only until Phase 8.
+
+## Current state (step 7.4)
+Phase 6 done. Phase 7: invite codes, kid join + PIN sign-in and locked mode done; 7.3 (guardian
+OTP) waits on an SMS provider; next 7.5 counsellor accounts. See `NOTES.md`.

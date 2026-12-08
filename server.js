@@ -13,6 +13,7 @@ import { describeAdmin, adminApisAvailable } from './server/firebaseAdmin.js';
 import { registerDevSignIn } from './server/devSignIn.js';
 import { invitesRouter } from './server/routes/invites.js';
 import { kidsRouter } from './server/routes/kids.js';
+import { requireAuth, socketAuth } from './server/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 4100;
@@ -37,6 +38,12 @@ app.use('/api/invites', invitesRouter());
 // Kid join + PIN sign-in (step 7.2): public, rate-limited, per-account lockout.
 app.use('/api/kids', kidsRouter());
 
+// Who am I (step 7.4): lets a kid in locked mode see their own status; works before consent.
+app.get('/api/me', requireAuth({ consent: false }), (req, res) => {
+  const { uid, role, ngoId, consented } = req.user;
+  res.json({ uid, role, ngoId, consented });
+});
+
 // DEV ONLY: emulator sign-in until real sign-in lands in Phase 7 (never registered in production).
 const devSignIn = registerDevSignIn(app);
 
@@ -51,6 +58,9 @@ const httpServer = createServer(app);
 const io = new SocketIOServer(httpServer, {
   cors: { origin: (origin, cb) => cb(null, !origin || allowed.has(origin)) },
 });
+
+// Every socket needs a signed-in user; kids also need guardian consent (locked mode, 7.4).
+io.use(socketAuth());
 
 io.on('connection', (socket) => {
   // Real signalling / presence handlers are added with group meets (Phase 8).
