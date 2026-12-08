@@ -1,14 +1,15 @@
 // DEV ONLY (step 6.5): sign in as a seeded emulator user until real sign-in exists
 // (kid PIN in 7.2, counsellor email in 7.5). The route is only registered when the Auth emulator
-// is configured, NODE_ENV is not production and no service account is set, so it can never mint
-// tokens for a real Firebase project. With the Auth emulator, custom tokens are unsigned.
-import { adminAuth } from './firebaseAdmin.js';
+// is configured, NODE_ENV is not production and Firebase Admin runs on the emulators with no real
+// credential loaded (firebaseAdmin.js never loads one when emulator hosts are set, even if .env
+// names a service account), so it can never mint tokens for a real Firebase project. With the
+// Auth emulator, custom tokens are unsigned.
+import { adminAuth, adminOnEmulators } from './firebaseAdmin.js';
 
 export const devSignInEnabled = () =>
   Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST)
   && process.env.NODE_ENV !== 'production'
-  && !process.env.FIREBASE_SERVICE_ACCOUNT_PATH
-  && !process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  && adminOnEmulators();
 
 export const registerDevSignIn = (app) => {
   if (!devSignInEnabled()) return false;

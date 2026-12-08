@@ -162,11 +162,22 @@
   the team is happy.
 
 ## Waiting on the team
-- **A separate Firebase project for the NGO app** (never the Institutions project `trucare-76365`).
-  The team will create it and share the web config (apiKey, authDomain, projectId, storageBucket,
-  messagingSenderId, appId) for `.env`, and a service-account JSON path for the server
-  (`FIREBASE_SERVICE_ACCOUNT_PATH`, never committed). Until then, develop against the emulators
-  (`npm run emulators`, `VITE_USE_FIREBASE_EMULATORS=true`).
+- **Firebase project `trucare-ngo`** (2026-12-09): created; the web config is in the local,
+  git-ignored `.env` (the API key was checked against Google). `.firebaserc` has alias
+  `live` → `trucare-ngo`; `default` stays `demo-trucare-ngo` for the emulators, and emulator mode
+  always uses `demo-trucare-ngo` (frontend and server) even with the real id in `.env`.
+  Sharing (repo is public on GitHub): the web config is built into `src/config/firebase.js` as
+  the default (public by design; protected by the rules, which are live — an anonymous read is
+  refused), so a clone needs no `.env`. The service-account key is **never committed**: it lives
+  in the git-ignored `secrets/trucare-ngo-service-account.json`, found by default
+  (`FIREBASE_SERVICE_ACCOUNT_PATH` overrides), and is shared with teammates privately. Checked
+  with a read-only Auth call and a signed custom token. When emulator hosts are set, `server/firebaseAdmin.js` uses the emulators and never
+  loads the key, and the dev sign-in now keys off that (`adminOnEmulators()`), not off the env var.
+  The key was shared in a chat session; rotate it if that is a concern.
+  Still needed: **restrict the web API key** by HTTP referrer in Google
+  Cloud; **deploy `firestore.rules` + indexes** to `trucare-ngo` (ask before deploying). Firebase's
+  console snippet includes Analytics (`measurementId`); it is deliberately **not** wired in,
+  because the app is used by children. Turn it on only after a privacy/safeguarding review.
 - Enable **Email/Password** sign-in in that project (staff, 7.5); kids use custom tokens (7.2),
   which need no provider. Customise the password-reset email template and sender in the console.
 - **Custom-token signing in production (7.2):** kid sign-in issues Firebase custom tokens. On the

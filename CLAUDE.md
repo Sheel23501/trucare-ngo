@@ -7,8 +7,11 @@ the Institutions app in `~/Documents/Mentalw`.
 ## Hard rules (NGO-specific)
 - **No AI and no emotion detection, ever.** No Gemini, no `emotion_service`, no message scoring,
   no risk model. If a step seems to want it, it's the wrong app — stop and ask.
-- **Separate Firebase project** from Institutions (never `trucare-76365`). Config comes from the
-  team (see `NOTES.md`); until then, use the emulators.
+- **Separate Firebase project** from Institutions (never `trucare-76365`): `trucare-ngo`, public
+  web config built into `src/config/firebase.js` (env overrides), Admin key in the git-ignored
+  `secrets/trucare-ngo-service-account.json` (never commit it; the repo is public), `.firebaserc`
+  alias `live`. Emulator mode always uses
+  `demo-trucare-ngo`. No Analytics (children's app). Never deploy without asking.
 - Child safeguarding, consent, privacy and data retention need human/expert review. Treat
   `consents`, `concerns`, `auditLog` as server-write-only.
 - One plan step per commit, message `step X.Y: short title`. Tick the box in the phase file and

@@ -9,6 +9,9 @@ dist-ssr
 !.env.example
 serviceAccount*.json
 *-service-account.json
+*firebase-adminsdk*.json
+# Firebase Admin key goes here after cloning (shared privately, never committed)
+secrets/
 
 # Logs / OS
 *.log

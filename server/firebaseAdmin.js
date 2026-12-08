@@ -5,25 +5,37 @@
 import { initializeApp, cert, applicationDefault, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const DEFAULT_PROJECT_ID = 'demo-trucare-ngo';
-export const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID;
+// Where a teammate drops the trucare-ngo service-account key after cloning. The secrets/ folder is
+// git-ignored: the key is shared privately, never committed. FIREBASE_SERVICE_ACCOUNT_PATH overrides.
+export const DEFAULT_SERVICE_ACCOUNT_PATH = fileURLToPath(new URL('../secrets/trucare-ngo-service-account.json', import.meta.url));
+const serviceAccountPath = () =>
+  process.env.FIREBASE_SERVICE_ACCOUNT_PATH || (existsSync(DEFAULT_SERVICE_ACCOUNT_PATH) ? DEFAULT_SERVICE_ACCOUNT_PATH : '');
+const usingEmulators = Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST);
+// Under the emulators, ignore the frontend's real project id in .env (VITE_FIREBASE_PROJECT_ID)
+// so the server shares data with the seed and the browser (both demo-trucare-ngo).
+export const projectId = process.env.FIREBASE_PROJECT_ID ||
+  (usingEmulators ? DEFAULT_PROJECT_ID : process.env.VITE_FIREBASE_PROJECT_ID || 'trucare-ngo');
 
 let credentialSource = 'none';
 
 const init = () => {
   if (getApps().length) return;
-  const saPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
-  const emulators = Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST);
+  const saPath = serviceAccountPath();
   try {
-    if (saPath) {
+    // Emulators win over real credentials: .env may hold the trucare-ngo service account, but a
+    // run with emulator hosts set must never load a real key (so it can't touch or mint tokens
+    // for the real project).
+    if (usingEmulators) {
+      initializeApp({ projectId });
+      credentialSource = 'emulators';
+    } else if (saPath) {
       const sa = JSON.parse(readFileSync(saPath, 'utf8'));
       initializeApp({ credential: cert(sa), projectId: sa.project_id || projectId });
       credentialSource = 'service account file';
-    } else if (emulators) {
-      initializeApp({ projectId });
-      credentialSource = 'emulators';
     } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.FIREBASE_ADMIN_USE_ADC === 'true') {
       initializeApp({ credential: applicationDefault(), projectId });
       credentialSource = 'application default';
@@ -40,6 +52,9 @@ const init = () => {
 };
 
 init();
+
+// True only when Admin is running against the emulators with no real credential loaded.
+export const adminOnEmulators = () => credentialSource === 'emulators';
 
 export const adminApisAvailable = () =>
   credentialSource === 'service account file' ||
